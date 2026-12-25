@@ -313,5 +313,7 @@ def featured():
             # The most complete story is a flight around its middle.
             if best is None or abs(f["route"]["done"] - 0.6) < abs(best["route"]["done"] - 0.6):
                 best = f
+        if best is None:
+            return None
         _featured = (snap.at, best)
     return _featured[1]

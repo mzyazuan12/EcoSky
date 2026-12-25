@@ -76,7 +76,8 @@ def flight(hex_id):
 
 @app.get("/api/featured")
 def featured():
-    return jsonify(live.featured())
+    found = live.featured()
+    return jsonify(found), {} if found else {"Cache-Control": "no-store"}
 
 
 @app.get("/api/nearby")

@@ -129,6 +129,9 @@ def test_a_flight_is_featured_where_no_tracks_can_be_had(world, monkeypatch):
     monkeypatch.setattr(live.planner, "airports", lambda: {})
     monkeypatch.setattr(live, "snapshot", lambda: snap(state()))
     monkeypatch.setattr(live, "_featured", None)
+    with monkeypatch.context() as down:
+        down.setattr(feeds.callsign_route, "get", lambda c: None)
+        assert live.featured() is None  # and it looks again next time
     f = live.featured()
     assert f["hex"] == "abc123" and f["flown"] == [] and f["burnt_kg"] is None
     assert not [url for url in asked if "opensky" in url]
