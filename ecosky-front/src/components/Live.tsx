@@ -124,7 +124,7 @@ function Tracker({ world }: { world: World | null }) {
 
 function Tally() {
   const t = useTally();
-  return t.routes > 0 && <p className="small">You have planned {t.routes === 1 ? "1 route" : `${t.routes} routes`}. In this simulation that saves {n(t.fuel_kg)} kg of fuel and {n(t.co2_kg)} kg of CO₂.</p>;
+  return t.routes > 0 && <p className="small">You have planned {t.routes === 1 ? "1 route" : `${t.routes} routes`}. In this simulation that {t.fuel_kg < 0 ? "costs" : "saves"} {n(Math.abs(t.fuel_kg))} kg of fuel and {n(Math.abs(t.co2_kg))} kg of CO₂{t.fuel_kg < 0 && ", to keep clear of storms"}.</p>;
 }
 
 const SHOW = 60;

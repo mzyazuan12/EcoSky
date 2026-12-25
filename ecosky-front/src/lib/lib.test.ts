@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sift } from "@/components/Live";
-import { ask, type Airport, type Flights } from "./api";
+import { Planes } from "@/world/planes";
+import { ways, type WaySpec } from "@/world/ways";
+import { ask, type Airport, type Flights, type Near, type Plan } from "./api";
 import { frameTrip } from "./frame";
 import { greatCircle, heading, km, offBall, onBall, sunAt, turn } from "./math";
-import { match } from "./plan";
+import { pacer } from "./pace";
+import { match, verdict } from "./plan";
 import { ago, compass, hours, percent, place, signed, tonnes, town } from "./words";
 
 const LHR: [number, number] = [51.4706, -0.4619], JFK: [number, number] = [40.6398, -73.7789];
@@ -54,6 +57,38 @@ describe("words", () => {
   it("names directions and places", () => { expect([359, 45, -90].map(compass)).toEqual(["north", "north-east", "west"]); expect(place(-33.9, 151.2)).toBe("34° south, 151° east"); });
   it("writes small loads with a decimal and big ones without", () => { expect(tonnes(36540)).toBe("36.5"); expect(tonnes(1234567)).toBe("1,235"); });
   it("drops districts from a city", () => { expect(town({ city: "Paris (Roissy-en-France, Val-d'Oise)", name: "" })).toBe("Paris"); expect(town({ city: "", name: "Ben Gurion" })).toBe("Ben Gurion"); });
+});
+
+describe("the verdict on a route", () => {
+  const plan = (chosen: string, fuel: number, minutes: number, storm: number) => ({ chosen, routes: { direct: { fuel_kg: 50000, minutes: 400, storm_km: 300 }, agent: { fuel_kg: fuel, minutes, storm_km: storm } } }) as unknown as Plan;
+  it("says what the agent saves", () => expect(verdict(plan("agent", 49000, 390, 0))).toBe("The agent’s route burns 1,000 kg less fuel than the shortest line and lands 10 min sooner. It also stays out of 300 km of storms."));
+  it("says more when a way round a storm burns more", () => expect(verdict(plan("agent", 50350, 412, 0))).toBe("The agent’s route burns 350 kg more fuel than the shortest line and takes 12 min longer, to stay out of 300 km of storms."));
+  it("says when the shortest line is best", () => expect(verdict(plan("direct", 51000, 400, 300))).toContain("nothing better"));
+});
+
+describe("drawing less when frames are late", () => {
+  const run = (cost: (scale: number) => number, frames = 3000) => { const pace = pacer(); let scale = 1; for (let i = 0; i < frames; i++) scale = pace(cost(scale)); return scale; };
+  it("leaves a fast screen alone", () => expect(run(() => 16.7)).toBe(1));
+  it("gives up when fewer pixels don't help, as with a capped frame rate", () => expect(run(() => 33.3)).toBe(1));
+  it("keeps the cuts that help", () => { const s = run((scale) => 40 * scale * scale); expect(s).toBeLessThan(0.8); expect(40 * s * s).toBeLessThan(24); });
+  it("keeps what helped when a further cut doesn't", () => expect(run((scale) => (scale < 1 ? 33.3 : 60))).toBe(0.75));
+});
+
+describe("the globe's lines and aircraft", () => {
+  it("redraws a route that changed only in the middle", () => {
+    const w = ways(), route = (lat: number): WaySpec[] => [{ id: "agent", look: "chosen", path: [[51, 0, 0], [lat, -40, 36000], [40, -73, 0]] }];
+    w.set(route(55), 0); const first = w.group.children[0];
+    w.set(route(55), 1); expect(w.group.children[0]).toBe(first);
+    w.set(route(58), 2); expect(w.group.children[0]).not.toBe(first);
+  });
+  it("dims aircraft that arrive while others are picked out", () => {
+    const planes = new Planes({ value: 1000 }), shown = () => { const a = planes.points.geometry.attributes.aLook; return [...Array(planes.count).keys()].map((i) => a.getW(i) === 1); };
+    const near = (hex: string): Near => ({ hex, lat: 50, lon: 0, alt_ft: 36000, speed_kt: 450, track: 90, climb_fpm: 0, at: Date.now() / 1000 }) as Near;
+    planes.refresh([near("a"), near("b")]); planes.only((i) => i === 0); planes.refresh([near("c")]);
+    expect(shown()).toEqual([true, false, false]);
+    planes.only(null); planes.refresh([near("d")]);
+    expect(shown()).toEqual([true, true, true, true]);
+  });
 });
 
 describe("airport search", () => {

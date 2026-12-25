@@ -2,7 +2,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { Airport, Plan, Way } from "@/lib/api";
 import { useLive } from "@/lib/live";
-import { match, usePlan } from "@/lib/plan";
+import { match, usePlan, verdict } from "@/lib/plan";
 import { hours, n, signed, tonnes, town } from "@/lib/words";
 import type { WaySpec } from "@/world/ways";
 import { Button } from "./Bits";
@@ -68,7 +68,7 @@ export function Planner({ first, shown, onPlan }: { first?: [string, string]; sh
 
 const NAMES = { direct: "Shortest line", agent: "The agent", optimum: "Best possible" } as const;
 export function Answer({ plan, busy = false }: { plan: Plan; busy?: boolean }) {
-  const { direct, agent } = plan.routes, saved = direct.fuel_kg - agent.fuel_kg, minutes = direct.minutes - agent.minutes, storms = direct.storm_km - agent.storm_km;
+  const { direct, agent } = plan.routes;
   const thunder = plan.weather?.filter((w) => w.thunder).length;
   const row = (k: keyof typeof NAMES, w: Way) => (
     <tr key={k} data-way={k} className={plan.chosen === k ? "pick" : ""}>
@@ -76,9 +76,7 @@ export function Answer({ plan, busy = false }: { plan: Plan; busy?: boolean }) {
     </tr>);
   return (
     <div className={`answer ${busy ? "old" : ""}`}>
-      <p className="verdict">{plan.chosen === "agent"
-        ? <>The agent’s route burns {n(saved)} kg less fuel than the shortest line{minutes >= 1 ? <> and lands {hours(minutes)} sooner</> : minutes <= -1 ? <>, though it takes {hours(-minutes)} longer</> : null}.{storms > 20 && <> It also stays out of {n(storms)} km of storms.</>}</>
-        : <>The agent found nothing better than the shortest line today, so EcoSky says to fly that.</>}</p>
+      <p className="verdict">{verdict(plan)}</p>
       <div className="wide"><table>
         <thead><tr><td /><th>Fuel</th><th>Change</th><th>Time</th><th>In storms</th><th>Leaving trails</th><th>Nearby aircraft</th></tr></thead>
         <tbody>{row("direct", direct)}{row("agent", agent)}{row("optimum", plan.routes.optimum)}</tbody>
