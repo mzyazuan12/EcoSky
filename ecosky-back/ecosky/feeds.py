@@ -1,0 +1,231 @@
+"""Live sources, fetched politely.
+
+A Feed keeps the last good answer and refreshes it in the background, so a slow or
+broken source never blocks a page: people see slightly older data and its age.
+"""
+import csv
+import gzip
+import io
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import requests
+
+from . import weather
+
+CACHE = Path(__file__).parent.parent / ".cache"
+OPENSKY = "https://opensky-network.org/api/states/all"
+OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
+AIRCRAFT_DB = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz"
+SIGMETS = ("https://aviationweather.gov/api/data/isigmet?format=json", "https://aviationweather.gov/api/data/airsigmet?format=json")
+http = requests.Session()
+http.headers["User-Agent"] = "EcoSky"
+
+
+class FeedDown(Exception):
+    pass
+
+
+class Feed:
+    def __init__(self, load, every):
+        self.load, self.every = load, every
+        self.value, self.at, self.error, self._tried = None, 0.0, None, 0.0
+        self._lock = threading.Lock()
+
+    def get(self):
+        """The latest value. Waits only when there has never been one."""
+        if self.value is None:
+            with self._lock:
+                if self.value is None:
+                    if time.time() - self._tried < 15:
+                        raise FeedDown(self.error)
+                    self._refresh()
+            if self.value is None:
+                raise FeedDown(self.error)
+        elif time.time() - max(self.at, self._tried - self.every + 60) > self.every and self._lock.acquire(blocking=False):
+            threading.Thread(target=self._refresh_and_release, daemon=True).start()
+        return self.value
+
+    def _refresh_and_release(self):
+        try:
+            self._refresh()
+        finally:
+            self._lock.release()
+
+    def _refresh(self):
+        self._tried = time.time()
+        try:
+            self.value, self.at = self.load()
+            self.error = None
+        except Exception as e:  # any source can fail in any way, and none may take the server down
+            self.error = f"{type(e).__name__}: {e}"[:300]
+
+    def status(self):
+        return {"age_s": round(time.time() - self.at) if self.at else None, "every_s": self.every, "error": self.error}
+
+
+class Lookup:
+    """Answers to one-off questions, remembered for a while."""
+
+    def __init__(self, ask, keep_s, size=2000):
+        self.ask, self.keep_s, self.size, self._known = ask, keep_s, size, {}
+
+    def get(self, *key):
+        hit = self._known.get(key)
+        if hit and time.time() - hit[1] < self.keep_s:
+            return hit[0]
+        try:
+            answer = self.ask(*key)
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            return hit[0] if hit else None
+        while len(self._known) >= self.size:
+            self._known.pop(next(iter(self._known)), None)
+        self._known[key] = (answer, time.time())
+        return answer
+
+
+def get_json(url, **kw):
+    r = http.get(url, timeout=kw.pop("timeout", 15), **kw)
+    r.raise_for_status()
+    return r.json()
+
+
+# --- every aircraft in the air ---------------------------------------------
+
+def opensky_interval():
+    """OpenSky allows about 100 worldwide snapshots a day without an account and 1,000 with one."""
+    return 90 if os.environ.get("OPENSKY_CLIENT_ID") else 900
+
+
+def _opensky_headers():
+    who, secret = os.environ.get("OPENSKY_CLIENT_ID"), os.environ.get("OPENSKY_CLIENT_SECRET")
+    if not (who and secret):
+        return {}
+    r = http.post(OPENSKY_TOKEN, timeout=20, data={"grant_type": "client_credentials", "client_id": who, "client_secret": secret})
+    r.raise_for_status()
+    return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+
+def load_states():
+    """The latest OpenSky snapshot. A copy on disk means a restart doesn't spend the day's allowance."""
+    saved = CACHE / "states.json"
+    if saved.exists() and time.time() - saved.stat().st_mtime < opensky_interval():
+        data = json.loads(saved.read_text())
+    else:
+        data = get_json(OPENSKY, headers=_opensky_headers(), timeout=40)
+        if not data.get("states"):
+            raise ValueError("OpenSky sent an empty snapshot")
+        _save(saved, json.dumps(data).encode())
+    return data, float(data["time"])
+
+
+def load_types():
+    """Every known aircraft's type and registration, by its transponder address."""
+    saved = CACHE / "aircraft.npz"
+    if not saved.exists() or time.time() - saved.stat().st_mtime > 30 * 86400:
+        try:
+            r = http.get(AIRCRAFT_DB, timeout=120)
+            r.raise_for_status()
+            rows = csv.reader(io.TextIOWrapper(gzip.GzipFile(fileobj=io.BytesIO(r.content)), "utf-8", "replace"), delimiter=";")
+            rows = sorted((int(x[0], 16), x[2][:4], x[1][:10]) for x in rows if len(x) > 2 and x[2] and len(x[0]) == 6)
+            out = io.BytesIO()
+            np.savez_compressed(out, hex=np.array([x[0] for x in rows], np.uint32),
+                                type=np.array([x[1] for x in rows], "U4"), reg=np.array([x[2] for x in rows], "U10"))
+            _save(saved, out.getvalue())
+        except requests.RequestException:
+            if not saved.exists():
+                raise
+    with np.load(saved) as f:
+        return {k: f[k] for k in f.files}, saved.stat().st_mtime
+
+
+# --- the sky ----------------------------------------------------------------
+
+def load_weather():
+    """GFS from now until 18 hours ahead."""
+    run = weather.latest_run(session=http)
+    first = max(3, int((time.time() - run) // 10800) * 3)
+    return weather.fetch(run, [first + h for h in (0, 6, 12, 18)], session=http), time.time()
+
+
+def load_warnings():
+    """Every storm, turbulence, icing and ash warning (SIGMET) in force in the world."""
+    world, us = (get_json(u) for u in SIGMETS)
+    out = []
+    for x in world:
+        out.append((x["hazard"], x.get("firName") or x.get("firId") or "", x.get("qualifier") or "",
+                    x.get("base"), x.get("top"), x["validTimeTo"], x.get("coords")))
+    for x in us:
+        out.append((x["hazard"], "United States", "", x.get("altitudeLow1"), x.get("altitudeHi2") or x.get("altitudeHi1"),
+                    x["validTimeTo"], x.get("coords")))
+    return [
+        {"hazard": h, "where": where, "detail": detail, "base_ft": base or 0, "top_ft": top or 60000, "until": until,
+         "area": [[c["lat"], c["lon"]] for c in area]}
+        for h, where, detail, base, top, until, area in out
+        if area and len(area) > 2 and all(isinstance(c, dict) and c.get("lat") is not None and c.get("lon") is not None for c in area)
+    ], time.time()
+
+
+def _save(path, data):
+    CACHE.mkdir(exist_ok=True)
+    part = path.with_suffix(f".{os.getpid()}.part")
+    part.write_bytes(data)
+    part.replace(path)
+
+
+states = Feed(load_states, opensky_interval())
+types = Feed(load_types, 86400)
+sky = Feed(load_weather, 3600)
+warnings = Feed(load_warnings, 600)
+FEEDS = {"aircraft": states, "aircraft_types": types, "wind": sky, "warnings": warnings}
+
+
+# --- one aircraft or one place ----------------------------------------------
+
+def _opensky_track(hex_id):
+    return get_json("https://opensky-network.org/api/tracks/all", params={"icao24": hex_id, "time": 0})["path"]
+
+
+def _callsign_route(callsign):
+    r = http.get(f"https://api.adsbdb.com/v0/callsign/{callsign}", timeout=10)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    return r.json()["response"]["flightroute"]
+
+
+def _aircraft_info(hex_id):
+    r = http.get(f"https://api.adsbdb.com/v0/aircraft/{hex_id}", timeout=10)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    return r.json()["response"]["aircraft"]
+
+
+def _transponder(hex_id):
+    found = get_json(f"https://api.adsb.lol/v2/hex/{hex_id}", timeout=10)["ac"]
+    return found[0] if found else None
+
+
+def _area(lat, lon, nm):
+    return get_json(f"https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/{nm}", timeout=15)["ac"]
+
+
+def _forecast(places):
+    data = get_json("https://api.open-meteo.com/v1/forecast", params={
+        "latitude": ",".join(str(p[0]) for p in places), "longitude": ",".join(str(p[1]) for p in places),
+        "hourly": "cape,weather_code", "current": "temperature_2m,wind_speed_10m,weather_code",
+        "forecast_hours": 24, "timeformat": "unixtime", "wind_speed_unit": "kn"})
+    return data if isinstance(data, list) else [data]
+
+
+track = Lookup(_opensky_track, 120, 300)
+callsign_route = Lookup(_callsign_route, 6 * 3600)
+aircraft_info = Lookup(_aircraft_info, 86400)
+transponder = Lookup(_transponder, 5)
+area = Lookup(_area, 10, 200)
+forecast = Lookup(_forecast, 900, 300)
