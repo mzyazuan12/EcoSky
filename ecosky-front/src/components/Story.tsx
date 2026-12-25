@@ -149,7 +149,7 @@ export function Story() {
             <Go href={`/live?flight=${flight.hex}`}>Follow this flight</Go>
           </> : <>
             <h2><Words>Follow any one of them</Words></h2>
-            <p className="lede">{noFlight || (error && !flights) ? "Click an aircraft on the live map to see its type, its route, its track so far and the fuel it has burnt." : "Looking up a long flight that is in the air now."}</p>
+            <p className="lede">{noFlight || (error && !flights) ? "Click an aircraft on the live map to see its type, its route and the fuel it is burning." : "Looking up a long flight that is in the air now."}</p>
           </>}
         </div>
       </Chapter>
@@ -208,7 +208,7 @@ function busiest(points: number[][]): number[] | null {
 }
 
 const SOURCES: [string, string, string, string][] = [
-  ["OpenSky Network", "Where every aircraft is, how it is moving and the track it has flown.", "A new snapshot of the whole sky every 15 minutes, or every 90 seconds with a free OpenSky account.", "https://opensky-network.org"],
+  ["OpenSky Network", "Where every aircraft is and how it is moving.", "A new snapshot of the whole sky about every 15 minutes, or every 90 seconds with a free OpenSky account.", "https://opensky-network.org"],
   ["adsb.lol", "Fresh positions and cockpit settings close up.", "Asked again every 10 seconds for the part of the map you zoom in to.", "https://adsb.lol"],
   ["adsbdb", "Which airports a flight number runs between.", "Checked against where the aircraft really took off, because flight numbers get reused.", "https://www.adsbdb.com"],
   ["tar1090-db", "The type and registration of each aircraft.", "Refreshed once a month.", "https://github.com/wiedehopf/tar1090-db"],
