@@ -1,0 +1,51 @@
+import numpy as np
+import pytest
+
+from ecosky import feeds, live
+from ecosky.weather import LEVELS_MB, Weather
+
+
+def state(hex_id="abc123", lat=50.0, lon=0.0, alt=11000.0, speed=230.0, **kw):
+    row = [hex_id, "TEST1   ", "Nowhere", 0, 0, lon, lat, alt, False, speed, 90.0, 0.0, None, alt, None, False, 0]
+    for k, v in kw.items():
+        row[getattr(live, k.upper())] = v
+    return row
+
+
+@pytest.fixture
+def world(monkeypatch):
+    """A calm, cold, dry sky with no warnings, and one A320."""
+    air = np.zeros((2, len(LEVELS_MB), 181, 360, 4), np.float32)
+    air[..., 2], air[..., 3] = 218, 20
+    sky = Weather(np.array([0.0, 1e10]), air, np.zeros((2, 181, 360), np.float32), 0)
+    monkeypatch.setattr(feeds.sky, "get", lambda: sky)
+    monkeypatch.setattr(feeds.warnings, "get", lambda: [])
+    monkeypatch.setattr(feeds.types, "get", lambda: {"hex": np.array([0xABC123], np.uint32), "type": np.array(["A320"]), "reg": np.array(["G-TEST"])})
+    return sky
+
+
+def snap(*rows):
+    return live.Snapshot({"states": list(rows)}, 0.0)
+
+
+def test_cruising_airliner_burns_a_believable_amount(world):
+    assert 0.5 < snap(state()).fuel[0] < 0.9
+
+
+@pytest.mark.parametrize("bad", [dict(speed=0.6), dict(alt=37826.0, speed=5.0), dict(alt=9114.0, speed=28.0), dict(alt=9144.0, speed=99.9)])
+def test_impossible_reports_do_not_reach_the_fuel_total(world, bad):
+    s = snap(state(**bad))
+    assert np.isnan(s.fuel[0]) and s.summary()["fuel_kg_s"] == 0 and s.summary()["modelled"] == 0
+
+
+def test_contrails_show_between_forecast_points(world):
+    world.air[..., 3] = 100
+    world.air[:, :, 40, :, 3] = 95  # one row of slightly drier air next to a saturated one
+    assert snap(state(lat=50.4)).contrail[0]
+
+
+def test_empty_and_half_empty_snapshots(world):
+    assert snap().summary()["airborne"] == 0
+    s = snap(state(alt=None, geo_alt=None), state(lat=None), state(speed=None), state(ground=True), state(callsign=None, squawk=None, country=None))
+    assert s.summary()["on_ground"] == 1 and len(s.hex) == 2
+    s.table()

@@ -1,0 +1,98 @@
+import threading
+import time
+
+import pytest
+
+import app
+from ecosky import agent, feeds, planner
+from ecosky.feeds import Feed, FeedDown
+
+
+@pytest.fixture
+def client(world, monkeypatch):
+    monkeypatch.setattr(planner, "airports", lambda: {
+        "LHR": {"iata": "LHR", "lat": 51.4706, "lon": -0.4619}, "JFK": {"iata": "JFK", "lat": 40.6399, "lon": -73.7787}})
+    return app.app.test_client()
+
+
+def test_plans_three_routes(client):
+    r = client.post("/api/routes", json={"origin": "lhr", "destination": "JFK"})
+    assert r.status_code == 200
+    routes = r.json["routes"]
+    assert set(routes) == {"direct", "agent", "optimum"}
+    assert routes["optimum"]["co2_kg"] == pytest.approx(routes["optimum"]["fuel_kg"] * 3.16, abs=3)
+
+
+def test_an_agent_that_does_worse_is_not_recommended(client, monkeypatch):
+    monkeypatch.setattr(agent, "plan", lambda route: route.fly(lambda i, j, level, mass: (1 if i < 10 else 0, 0)))
+    r = client.post("/api/routes", json={"origin": "LHR", "destination": "JFK"}).json
+    assert r["routes"]["agent"]["fuel_kg"] > r["routes"]["direct"]["fuel_kg"] and r["chosen"] == "direct"
+
+
+@pytest.mark.parametrize("ask,status", [
+    (None, 400), ([], 400), ({}, 400), ({"origin": "LHR", "destination": "???"}, 400), ({"origin": "LHR", "destination": 7}, 400),
+    ({"origin": ["a", 1], "destination": "JFK"}, 400), ({"origin": [float("nan"), 1], "destination": "JFK"}, 400),
+    ({"origin": "LHR", "destination": "JFK", "aircraft": "NOPE"}, 400), ({"origin": "LHR", "destination": "LHR"}, 422),
+])
+def test_bad_requests_are_refused_with_a_reason(client, ask, status):
+    r = client.post("/api/routes", json=ask)
+    assert r.status_code == status and r.json["error"]
+
+
+@pytest.mark.parametrize("path,status", [("/api/flights/zzz", 400), ("/api/nearby?lat=x&lon=0", 400), ("/api/nearby", 400)])
+def test_bad_addresses(client, path, status):
+    assert client.get(path).status_code == status
+
+
+def test_a_dead_source_is_a_503(client, monkeypatch):
+    def dead():
+        raise FeedDown("no")
+    monkeypatch.setattr(feeds.states, "get", dead)
+    r = client.get("/api/flights")
+    assert r.status_code == 503 and "not answering" in r.json["error"]
+
+
+def test_feed_keeps_its_last_answer_when_the_source_breaks():
+    answers = [("good", 1.0), RuntimeError("down")]
+
+    def load():
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    f = Feed(load, every=60)
+    assert f.get() == "good"
+    f._tried = 0  # as if a minute had passed, since a source isn't asked again sooner
+    assert f.get() == "good"  # old by now, so this starts a refresh that fails
+    time.sleep(0.05)
+    assert f.get() == "good" and "down" in f.error and not answers
+
+
+def test_feed_that_never_worked_is_not_hammered():
+    calls = []
+
+    def load():
+        calls.append(1)
+        raise ValueError("no")
+
+    f = Feed(load, every=60)
+    for _ in range(3):
+        with pytest.raises(FeedDown):
+            f.get()
+    assert len(calls) == 1
+
+
+def test_many_visitors_cause_one_download():
+    calls = []
+
+    def load():
+        calls.append(1)
+        time.sleep(0.05)
+        return "x", time.time()
+
+    f = Feed(load, every=60)
+    threads = [threading.Thread(target=f.get) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(calls) == 1
