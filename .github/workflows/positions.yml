@@ -1,0 +1,25 @@
+name: Fetch aircraft positions
+# The hosted site runs where OpenSky doesn't answer, so this keeps the newest
+# answer on the "live" branch, always as a single commit.
+on:
+  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: positions
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          curl -sSf --compressed --retry 3 --retry-all-errors --max-time 60 -A EcoSky -o states.json https://opensky-network.org/api/states/all
+          jq -e '.time and (.states | length > 0)' states.json
+          git init -q -b live
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add states.json
+          git commit -qm "Aircraft positions at $(jq -r '.time | todate' states.json)"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" live
+        env:
+          TOKEN: ${{ github.token }}
