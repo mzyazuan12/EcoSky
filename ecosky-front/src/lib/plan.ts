@@ -34,7 +34,7 @@ export function usePlan() {
 /** What to make of a plan. The agent weighs storms as well as fuel, so its best route can burn more. */
 export function verdict({ chosen, routes: { direct, agent } }: Plan) {
   if (chosen !== "agent") return "The agent found nothing better than the shortest line today, so EcoSky says to fly that.";
-  const saved = direct.fuel_kg - agent.fuel_kg, sooner = direct.minutes - agent.minutes, storms = `stay${saved < 0 ? "" : "s"} out of ${n(direct.storm_km - agent.storm_km)} km of storms.`;
+  const saved = direct.fuel_kg - agent.fuel_kg, sooner = Math.round(direct.minutes) - Math.round(agent.minutes), storms = `stay${saved < 0 ? "" : "s"} out of ${n(direct.storm_km - agent.storm_km)} km of storms.`;
   const burns = `The agent’s route burns ${n(Math.abs(saved))} kg ${saved < 0 ? "more" : "less"} fuel than the shortest line`;
   if (saved < 0) return `${burns}${sooner >= 1 ? ` and lands ${hours(sooner)} sooner` : sooner <= -1 ? ` and takes ${hours(-sooner)} longer` : ""}, to ${storms}`;
   return `${burns}${sooner >= 1 ? ` and lands ${hours(sooner)} sooner` : sooner <= -1 ? `, though it takes ${hours(-sooner)} longer` : ""}.${direct.storm_km - agent.storm_km > 20 ? ` It also ${storms}` : ""}`;

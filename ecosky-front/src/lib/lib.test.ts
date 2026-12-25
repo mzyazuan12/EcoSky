@@ -63,7 +63,9 @@ describe("the verdict on a route", () => {
   const plan = (chosen: string, fuel: number, minutes: number, storm: number) => ({ chosen, routes: { direct: { fuel_kg: 50000, minutes: 400, storm_km: 300 }, agent: { fuel_kg: fuel, minutes, storm_km: storm } } }) as unknown as Plan;
   it("says what the agent saves", () => expect(verdict(plan("agent", 49000, 390, 0))).toBe("The agent’s route burns 1,000 kg less fuel than the shortest line and lands 10 min sooner. It also stays out of 300 km of storms."));
   it("says more when a way round a storm burns more", () => expect(verdict(plan("agent", 50350, 412, 0))).toBe("The agent’s route burns 350 kg more fuel than the shortest line and takes 12 min longer, to stay out of 300 km of storms."));
-  it("says when the shortest line is best", () => expect(verdict(plan("direct", 51000, 400, 300))).toContain("nothing better"));
+  it("counts the minutes between the times the table shows", () => expect(verdict(plan("agent", 50350, 401.6, 0))).toContain("2 min longer"));
+  it("agrees with the rounded times in the table, 5 h 16 min and 5 h 17 min", () => expect(verdict({ chosen: "agent", routes: { direct: { fuel_kg: 1000, minutes: 315.6, storm_km: 300 }, agent: { fuel_kg: 1046, minutes: 317.2, storm_km: 0 } } } as unknown as Plan)).toContain("1 min longer"));
+  it("says when the shortest line is best",() => expect(verdict(plan("direct", 51000, 400, 300))).toContain("nothing better"));
 });
 
 describe("drawing less when frames are late", () => {
