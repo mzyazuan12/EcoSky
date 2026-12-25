@@ -144,10 +144,8 @@ def snapshot():
     if _latest is None or _latest[0] != key:
         with _building:
             if _latest is None or _latest[0] != key:
-                snap = Snapshot(raw, feeds.states.at)
-                # Building may itself have loaded a source for the first time.
-                key = (feeds.states.at, feeds.sky.at, feeds.warnings.at, feeds.types.at)
-                _latest = (key, snap)
+                # Keyed by what there was before building: a source that arrives meanwhile means building again.
+                _latest = (key, Snapshot(raw, feeds.states.at))
     return _latest[1]
 
 

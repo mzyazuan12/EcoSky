@@ -80,6 +80,21 @@ def test_aircraft_show_before_the_wind_has_arrived(world, monkeypatch):
     assert table["hex"] == ["abc123"] and table["whole"] is False
 
 
+def test_types_that_arrive_while_the_first_picture_is_built_are_not_missed(world, monkeypatch):
+    ready = feeds.types.get()
+
+    def lands_just_after(wait=True):
+        monkeypatch.setattr(feeds.types, "get", lambda wait=True: ready)
+        monkeypatch.setattr(feeds.types, "at", 1.0)
+        raise feeds.FeedDown("still loading")
+
+    monkeypatch.setattr(live, "_latest", None)
+    monkeypatch.setattr(feeds.states, "get", lambda: {"states": [state()]})
+    monkeypatch.setattr(feeds.types, "get", lands_just_after)
+    assert not live.snapshot().whole
+    assert live.snapshot().whole and live.snapshot().type.tolist() == ["A320"]
+
+
 def test_a_position_is_never_newer_than_when_it_was_heard(world, monkeypatch):
     heard = {"hex": "abc123", "lat": 50.0, "lon": 0.0, "gs": 400, "alt_baro": 36000, "seen_pos": 2}
     clock, answers = [1000.0], [{"ac": [heard]}, feeds.requests.ConnectionError()]
