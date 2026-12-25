@@ -96,12 +96,36 @@ def test_a_caller_that_cannot_wait_still_starts_the_download():
 
 
 def test_a_host_that_pauses_between_requests_loads_before_it_answers(monkeypatch):
-    monkeypatch.setattr(feeds, "PAUSES", True)
+    monkeypatch.setattr(feeds, "HOLD", 5)
     answers = [("wind", 1.0), ("newer wind", time.time())]
     f = Feed(lambda: answers.pop(0), every=60)
     assert f.get(wait=False) == "wind"
     f._tried = 0  # as if a minute had passed
     assert f.get(wait=False) == "newer wind"
+
+
+def test_a_slow_source_holds_an_answer_back_only_so_long(monkeypatch):
+    monkeypatch.setattr(feeds, "HOLD", 0.05)
+    arrived = threading.Event()
+    f = Feed(lambda: (arrived.wait(5) and "wind", time.time()), every=60)
+    before = time.time()
+    with pytest.raises(FeedDown):
+        f.get(wait=False)
+    assert time.time() - before < 2
+    arrived.set()
+    assert f.get() == "wind"
+
+
+def test_positions_that_are_hours_old_are_not_live(monkeypatch, tmp_path):
+    monkeypatch.setattr(feeds, "CACHE", tmp_path)
+    monkeypatch.setattr(feeds, "get_json", lambda *a, **k: {"time": time.time() - 86400, "states": [["yesterday"]]})
+    with pytest.raises(ValueError):
+        feeds.load_states()
+
+
+def test_having_no_flight_to_feature_is_not_shared(client, monkeypatch):
+    monkeypatch.setattr(live, "featured", lambda: None)
+    assert "s-maxage" not in client.get("/api/featured").headers.get("Cache-Control", "")
 
 
 def test_only_finished_answers_are_shared_between_visitors(client, monkeypatch):

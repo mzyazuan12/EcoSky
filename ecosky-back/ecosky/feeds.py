@@ -132,6 +132,8 @@ def load_states():
         data = get_json(OPENSKY, headers=_opensky_headers(), timeout=40)
         if not data.get("states"):
             raise ValueError("OpenSky sent an empty snapshot")
+        if time.time() - data["time"] > 3 * 3600:
+            raise ValueError("The newest positions are hours old")
         _save(saved, json.dumps(data).encode())
     return data, float(data["time"])
 
