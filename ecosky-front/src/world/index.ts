@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Level } from "@/lib/device";
 import { clamp, damp, heading, offBall, onBall, sunAt, turn, type Vec } from "@/lib/math";
+import { pacer } from "@/lib/pace";
 import { ground } from "./ground";
 import { Planes, lift } from "./planes";
 import { weather } from "./sky";
@@ -79,7 +80,7 @@ export class World {
   resize() {
     const w = innerWidth, h = innerHeight;
     // A wall-sized screen gets as many pixels as a good laptop, not four times as many.
-    this.renderer.setPixelRatio(Math.min(this.dpr, Math.sqrt(8e6 / (w * h)))); this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(Math.min(this.dpr, Math.sqrt(8e6 / (w * h))) * this.scale); this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.px.value = (h * this.renderer.getPixelRatio()) / (2 * Math.tan((FOV * Math.PI) / 360));
   }
@@ -140,17 +141,12 @@ export class World {
   }
   private held = () => false;
 
-  private slow = { list: [] as number[], left: 3, rest: 0 };
-  /** When frames keep arriving late, draw fewer pixels. */
-  private watch(ms: number) {
-    const s = this.slow; if (ms > 250 || !s.left || document.hidden || s.rest-- > 0) return;
-    s.list.push(ms); if (s.list.length < 90) return;
-    const middle = s.list.sort((a, b) => a - b)[45]; s.list = [];
-    if (middle > 24) { s.left--; s.rest = 30; this.dpr *= 0.75; this.resize(); }
-  }
+  private pace = pacer();
+  private scale = 1;
 
   private frame(now: number) {
-    const gap = now - this.last, dt = Math.min(0.1, gap); this.last = now; this.watch(gap * 1000);
+    const gap = now - this.last, dt = Math.min(0.1, gap); this.last = now;
+    if (!document.hidden) { const scale = this.pace(gap * 1000); if (scale !== this.scale) { this.scale = scale; this.resize(); } }
     if (this.steer) ({ pose: this.aim, layers: this.layers } = this.steer(now));
     const a = this.aim, p = this.pose;
     if (this.follow) { const i = this.planes.index.get(this.follow), w = i === undefined ? null : this.planes.where(i); if (w) [a.lat, a.lon] = offBall(w.p); }
