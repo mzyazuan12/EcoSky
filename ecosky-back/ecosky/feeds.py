@@ -17,8 +17,9 @@ import requests
 
 from . import weather
 
-CACHE = Path(__file__).parent.parent / ".cache"
-OPENSKY = "https://opensky-network.org/api/states/all"
+CACHE = Path(os.environ.get("ECOSKY_CACHE") or Path(__file__).parent.parent / ".cache")
+# Some hosts can't reach OpenSky, so a copy of its answer kept elsewhere will do.
+OPENSKY = os.environ.get("ECOSKY_STATES") or "https://opensky-network.org/api/states/all"
 OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 AIRCRAFT_DB = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz"
 SIGMETS = ("https://aviationweather.gov/api/data/isigmet?format=json", "https://aviationweather.gov/api/data/airsigmet?format=json")
@@ -178,7 +179,7 @@ def load_warnings():
 
 
 def _save(path, data):
-    CACHE.mkdir(exist_ok=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(f".{os.getpid()}.part")
     part.write_bytes(data)
     part.replace(path)
