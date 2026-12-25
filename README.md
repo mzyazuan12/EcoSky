@@ -14,6 +14,7 @@ Pick two airports and a trained agent looks for a cheaper way through today's wi
 ![Node 22+](https://img.shields.io/badge/node-22%2B-1b2f63?style=flat-square)
 
 <a href="#get-started"><img src="https://img.shields.io/badge/Get_started-ff8a3c?style=for-the-badge" height="40" alt="Get started"></a>
+<a href="https://ecosky-live.vercel.app"><img src="https://img.shields.io/badge/Open_the_site-1b2f63?style=for-the-badge" height="40" alt="Open the site"></a>
 <a href="#how-good-is-the-agent"><img src="https://img.shields.io/badge/Results-1b2f63?style=for-the-badge" height="40" alt="Results"></a>
 
 <img src="docs/hero.jpg" width="1000" alt="The EcoSky home page: thousands of aircraft glowing over North America">
@@ -25,13 +26,15 @@ Pick two airports and a trained agent looks for a cheaper way through today's wi
 ## What it does
 
 - **Tracks live flights.** Positions, height and speed come from OpenSky, types and registrations from tar1090-db. EcoSky adds the fuel burnt, the CO₂, whether the aircraft is leaving a lasting trail, and whether it is inside a forecast storm or an official warning area.
-- **Follows one aircraft.** Click it to see its route, the track it has flown, its fuel so far, the time left and any warning it is inside.
+- **Follows one aircraft.** Click it to see its route, the time left, the fuel it is burning and any warning it is inside.
 - **Shows the sky.** Wind, tall storms and trail-forming air come from the NOAA forecast. Warnings for thunderstorms, turbulence, ice and ash come from the Aviation Weather Center.
 - **Plans a route.** The agent's route is shown next to the shortest line and the best route an exact search can find, with fuel, time, storms, trails and traffic for all three.
 
 <img src="docs/plan.jpg" width="1000" alt="A planned route from London to New York beside the shortest line and the best possible route">
 
 ## Get started
+
+Open **[ecosky-live.vercel.app](https://ecosky-live.vercel.app)**, or run it on your own computer, which also shows the track each aircraft has flown and the fuel it has burnt so far.
 
 You need [Python](https://www.python.org/downloads/) 3.11 or newer and [Node.js](https://nodejs.org) 22 or newer.
 
@@ -78,7 +81,7 @@ Savings on one flight can be much larger when the wind is strong, and are often 
 
 ## Privacy
 
-EcoSky has no accounts, cookies or tracking. Your browser talks only to your own copy of EcoSky, and that copy asks the public sources above for data. The API listens only on your own computer.
+EcoSky has no accounts, cookies or tracking. Your browser talks only to the copy of EcoSky you opened, and that copy asks the public sources above for data. If you run it yourself, the API listens only on your own computer. The public site runs on Vercel, which handles visits under [its own privacy notice](https://vercel.com/legal/privacy-notice).
 
 ## Development
 
@@ -86,6 +89,16 @@ EcoSky has no accounts, cookies or tracking. Your browser talks only to your own
 cd ecosky-front && npm run check                       # types, lint and tests
 cd ecosky-back && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest
 ```
+
+The public site is two Vercel projects, one for each folder. OpenSky doesn't answer Vercel, so [a scheduled GitHub job](.github/workflows/positions.yml) saves its positions to the `live` branch and the server reads them from there. Three settings make that work:
+
+| Folder | Setting | Value |
+| --- | --- | --- |
+| `ecosky-front` | `ECOSKY_API` | the address of the server |
+| `ecosky-back` | `ECOSKY_STATES` | the address of the saved positions |
+| `ecosky-back` | `ECOSKY_CACHE` | a folder it may write to, such as `/tmp/ecosky` |
+
+After a change, run `vercel deploy --prod` in the folder you changed.
 
 To train the agent yourself, which takes about an hour on a laptop:
 
