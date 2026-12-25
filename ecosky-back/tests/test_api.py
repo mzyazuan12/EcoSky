@@ -103,6 +103,14 @@ def test_half_an_opensky_account_is_no_account(monkeypatch):
     assert feeds.opensky_interval() == 90
 
 
+def test_expired_warnings_are_not_shown(client, monkeypatch):
+    area = [[40, -10], [60, -10], [60, 10], [40, 10]]
+    both = [{"hazard": "TS", "where": where, "detail": "", "base_ft": 0, "top_ft": 60000, "until": time.time() + left, "area": area}
+            for where, left in (("over", -60), ("still on", 3600))]
+    monkeypatch.setattr(feeds.warnings, "get", lambda **k: both)
+    assert [w["where"] for w in client.get("/api/warnings").json] == ["still on"]
+
+
 def test_many_visitors_cause_one_download():
     calls = []
 

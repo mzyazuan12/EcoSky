@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 import pytest
 
@@ -58,6 +60,14 @@ def test_only_aircraft_close_to_a_path_count_as_traffic(world, monkeypatch):
     assert live.along(across_the_date_line) == ["000001"]
     monkeypatch.setattr(live, "snapshot", lambda: snap())
     assert live.along(across_the_date_line) == []
+
+
+def test_an_expired_warning_puts_no_aircraft_in_danger(world, monkeypatch):
+    warning = {"hazard": "TS", "base_ft": 0, "top_ft": 60000, "area": [[40, -10], [60, -10], [60, 10], [40, 10]]}
+    monkeypatch.setattr(feeds.warnings, "get", lambda **k: [{**warning, "until": time.time() + 60}])
+    assert snap(state()).danger[0]
+    monkeypatch.setattr(feeds.warnings, "get", lambda **k: [{**warning, "until": time.time() - 60}])
+    assert not snap(state()).danger[0]
 
 
 def test_there_may_be_no_flight_to_feature(world, monkeypatch):

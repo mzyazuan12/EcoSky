@@ -189,6 +189,11 @@ warnings = Feed(load_warnings, 600)
 FEEDS = {"aircraft": states, "aircraft_types": types, "wind": sky, "warnings": warnings}
 
 
+def in_force():
+    """The warnings that haven't ended, however old the last list is."""
+    return [w for w in warnings.get() if w["until"] > time.time()]
+
+
 # --- one aircraft or one place ----------------------------------------------
 
 def _opensky_track(hex_id):

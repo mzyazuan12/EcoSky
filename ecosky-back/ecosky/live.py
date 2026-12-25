@@ -86,7 +86,7 @@ class Snapshot:
             pass
         try:
             feet = self.alt / 0.3048
-            for w in feeds.warnings.get():
+            for w in feeds.in_force():
                 self.danger |= (feet >= w["base_ft"]) & (feet <= w["top_ft"]) & hazards.inside_area(w["area"], self.lat, self.lon)
         except feeds.FeedDown:
             pass
@@ -224,7 +224,7 @@ def _air_around(lat, lon, alt_ft, speed_kt, course, climb_fpm, code, live):
     if alt_ft > 23000:
         out["contrail"] = bool(contrail_persists(air[0, 2], air[0, 3], pressure(alt_ft * 0.3048) / 100))
     try:
-        found = hazards.warnings_at(feeds.warnings.get(), lat, lon, alt_ft)
+        found = hazards.warnings_at(feeds.in_force(), lat, lon, alt_ft)
         out["warnings"] = [{k: w[k] for k in ("hazard", "where", "detail", "top_ft")} for w in found]
     except feeds.FeedDown:
         pass

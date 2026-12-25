@@ -76,7 +76,7 @@ def sky():
 
 @app.get("/api/warnings")
 def warnings():
-    return jsonify(feeds.warnings.get())
+    return jsonify(feeds.in_force())
 
 
 @app.get("/api/airports")
