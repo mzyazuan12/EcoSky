@@ -58,14 +58,16 @@ class Snapshot:
         self.lat, self.lon, self.seen = number(LAT), number(LON), number(SEEN)
         self.alt = np.where(np.isnan(number(BARO_ALT, np.nan)), number(GEO_ALT), number(BARO_ALT))
         self.speed, self.track, self.climb = number(SPEED), number(TRACK), number(CLIMB)
+        self.whole = True
         self.type, self.reg = self._types()
         self.enrich()
 
     def _types(self):
         blank = np.full(len(self.hex), "", "U10")
         try:
-            db = feeds.types.get()
+            db = feeds.types.get(wait=False)
         except feeds.FeedDown:
+            self.whole = False
             return blank, blank
         ids = np.array([int(h, 16) for h in self.hex], np.uint32)
         k = np.clip(np.searchsorted(db["hex"], ids), 0, len(db["hex"]) - 1)
@@ -76,14 +78,14 @@ class Snapshot:
         n = len(self.hex)
         self.fuel, self.contrail, self.danger = np.full(n, np.nan), np.zeros(n, bool), np.zeros(n, bool)
         try:
-            sky = feeds.sky.get()
+            sky = feeds.sky.get(wait=False)
             air = air_at(sky, self.lat, self.lon, self.alt, self.at)
             self.fuel = burn_rate(self.type, self.alt, self.speed, self.track, self.climb, air)
             cruising = self.alt > 7000
             self.contrail = cruising & contrail_persists(air[:, 2], air[:, 3], pressure(self.alt) / 100)
             self.danger = sky.storm_top(self.lat, self.lon, self.at) > np.maximum(self.alt, 3000)
         except feeds.FeedDown:
-            pass
+            self.whole = False
         try:
             feet = self.alt / 0.3048
             for w in feeds.in_force():
@@ -96,6 +98,7 @@ class Snapshot:
         return {
             "at": self.at,
             "every_s": feeds.states.every,
+            "whole": self.whole,  # false while the wind or the aircraft types are still loading
             "hex": self.hex.tolist(), "callsign": self.callsign.tolist(), "country": self.country.tolist(),
             "type": self.type.tolist(), "reg": self.reg.tolist(), "squawk": self.squawk.tolist(),
             "lat": self.lat.round(3).tolist(), "lon": self.lon.round(3).tolist(),
@@ -208,7 +211,7 @@ def _air_around(lat, lon, alt_ft, speed_kt, course, climb_fpm, code, live):
     out = {"wind_kt": live.get("ws"), "wind_from": live.get("wd"), "temp_c": live.get("oat"),
            "fuel_kg_h": None, "co2_kg_h": None, "contrail": None, "warnings": []}
     try:
-        air = air_at(feeds.sky.get(), [lat], [lon], np.array([alt_ft * 0.3048]), time.time())
+        air = air_at(feeds.sky.get(wait=False), [lat], [lon], np.array([alt_ft * 0.3048]), time.time())
     except feeds.FeedDown:
         return out
     if out["wind_kt"] is None and alt_ft > 25000:

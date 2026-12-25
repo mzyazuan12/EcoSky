@@ -25,7 +25,7 @@ export function start() {
     };
     void run();
   };
-  keep(async () => { const f = await ask<Flights>("flights"); if (f.at !== state.flights?.at) put({ flights: f, error: null }); else put({ error: null }); return Math.max(30, f.at + f.every_s + 5 - Date.now() / 1000); }, (e) => put({ error: e.message }));
+  keep(async () => { const f = await ask<Flights>("flights"); if (f.at !== state.flights?.at || f.whole !== state.flights.whole) put({ flights: f, error: null }); else put({ error: null }); return f.whole ? Math.max(30, f.at + f.every_s + 5 - Date.now() / 1000) : 10; }, (e) => put({ error: e.message }));
   keep(async () => { put({ sky: await ask<Sky>("sky") }); return 1800; }, () => {});
   keep(async () => { put({ warnings: await ask<Warning[]>("warnings") }); return 600; }, () => {});
   keep(async () => { const [airports, types] = await Promise.all([ask<Airport[]>("airports"), ask<Live["types"]>("aircraft")]); put({ airports, types }); return 86400; }, () => {});

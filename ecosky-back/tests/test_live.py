@@ -20,9 +20,9 @@ def world(monkeypatch):
     air = np.zeros((2, len(LEVELS_MB), 181, 360, 4), np.float32)
     air[..., 2], air[..., 3] = 218, 20
     sky = Weather(np.array([0.0, 1e10]), air, np.zeros((2, 181, 360), np.float32), 0)
-    monkeypatch.setattr(feeds.sky, "get", lambda: sky)
+    monkeypatch.setattr(feeds.sky, "get", lambda wait=True: sky)
     monkeypatch.setattr(feeds.warnings, "get", lambda: [])
-    monkeypatch.setattr(feeds.types, "get", lambda: {"hex": np.array([0xABC123], np.uint32), "type": np.array(["A320"]), "reg": np.array(["G-TEST"])})
+    monkeypatch.setattr(feeds.types, "get", lambda wait=True: {"hex": np.array([0xABC123], np.uint32), "type": np.array(["A320"]), "reg": np.array(["G-TEST"])})
     return sky
 
 
@@ -68,6 +68,16 @@ def test_an_expired_warning_puts_no_aircraft_in_danger(world, monkeypatch):
     assert snap(state()).danger[0]
     monkeypatch.setattr(feeds.warnings, "get", lambda **k: [{**warning, "until": time.time() - 60}])
     assert not snap(state()).danger[0]
+
+
+def test_aircraft_show_before_the_wind_has_arrived(world, monkeypatch):
+    def not_yet(wait=True):
+        assert not wait, "the map would hang on the wind"
+        raise feeds.FeedDown("still loading")
+
+    monkeypatch.setattr(feeds.sky, "get", not_yet)
+    table = snap(state()).table()
+    assert table["hex"] == ["abc123"] and table["whole"] is False
 
 
 def test_a_position_is_never_newer_than_when_it_was_heard(world, monkeypatch):

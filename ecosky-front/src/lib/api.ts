@@ -1,5 +1,5 @@
 export type Flights = {
-  at: number; every_s: number;
+  at: number; every_s: number; whole: boolean;
   hex: string[]; callsign: string[]; country: string[]; type: string[]; reg: string[]; squawk: string[];
   lat: number[]; lon: number[]; alt_ft: number[]; speed_kt: number[]; track: number[]; climb_fpm: number[]; fuel_kg_h: (number | null)[];
   contrail: number[]; danger: number[];

@@ -36,9 +36,9 @@ class Feed:
         self.value, self.at, self.error, self._tried = None, 0.0, None, 0.0
         self._lock = threading.Lock()
 
-    def get(self):
-        """The latest value. Waits only when there has never been one."""
-        if self.value is None:
+    def get(self, wait=True):
+        """The latest value. When there has never been one, wait for it, or give up and let it load behind you."""
+        if self.value is None and wait:
             with self._lock:
                 if self.value is None:
                     if time.time() - self._tried < 15:
@@ -48,6 +48,8 @@ class Feed:
                 raise FeedDown(self.error)
         elif time.time() - max(self.at, self._tried - self.every + 60) > self.every and self._lock.acquire(blocking=False):
             threading.Thread(target=self._refresh_and_release, daemon=True).start()
+        if self.value is None:
+            raise FeedDown(self.error)
         return self.value
 
     def _refresh_and_release(self):

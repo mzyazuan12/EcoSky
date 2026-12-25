@@ -84,6 +84,17 @@ def test_feed_that_never_worked_is_not_hammered():
     assert len(calls) == 1
 
 
+def test_a_caller_that_cannot_wait_still_starts_the_download():
+    go = threading.Event()
+    f = Feed(lambda: (go.wait(5), ("wind", time.time()))[1], every=60)
+    before = time.time()
+    with pytest.raises(FeedDown):
+        f.get(wait=False)
+    assert time.time() - before < 1
+    go.set()
+    assert f.get() == "wind"
+
+
 def test_a_saved_report_is_as_old_as_what_it_says(monkeypatch, tmp_path):
     fresh = {"time": int(time.time()), "states": [["fresh"]]}
     monkeypatch.setattr(feeds, "CACHE", tmp_path)
