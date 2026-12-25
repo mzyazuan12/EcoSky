@@ -7,7 +7,8 @@ node -e 'process.exit(+(parseInt(process.versions.node) < 22))' 2>/dev/null || {
 
 [ -x ecosky-back/.venv/bin/python ] || python3 -m venv ecosky-back/.venv
 ecosky-back/.venv/bin/pip install -q -r ecosky-back/requirements.txt
-[ -d ecosky-front/node_modules ] || (cd ecosky-front && npm ci --no-audit --no-fund)
+# npm writes this file last, so it is missing or older when an install is unfinished or out of date.
+[ ecosky-front/node_modules/.package-lock.json -nt ecosky-front/package-lock.json ] || (cd ecosky-front && npm ci --no-audit --no-fund)
 (cd ecosky-front && npm run -s build)
 
 trap 'kill 0' EXIT INT TERM
