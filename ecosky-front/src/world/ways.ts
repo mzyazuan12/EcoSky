@@ -26,7 +26,7 @@ export function ways() {
     const keep = new Set(specs.map((s) => s.id));
     for (const [id, { line }] of lines) if (!keep.has(id)) { group.remove(line); line.geometry.dispose(); line.material.dispose(); lines.delete(id); }
     for (const { id, path, look } of specs) {
-      const key = look + path.length + path[0] + path[path.length - 1], old = lines.get(id);
+      const key = look + path.join(), old = lines.get(id);
       if (path.length < 2 || old?.key === key) continue;
       if (old) { group.remove(old.line); old.line.geometry.dispose(); old.line.material.dispose(); }
       const s = STYLE[look], geometry = new LineGeometry().setPositions(path.flatMap(([lat, lon, feet]) => onBall(lat, lon, lift(feet ?? 0) + 0.0012)));
