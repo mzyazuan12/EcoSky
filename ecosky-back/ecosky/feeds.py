@@ -69,10 +69,10 @@ class Feed:
 
 
 class Lookup:
-    """Answers to one-off questions, remembered for a while."""
+    """Answers to one-off questions, remembered for a while. An old answer beats none, except about where aircraft are."""
 
-    def __init__(self, ask, keep_s, size=2000):
-        self.ask, self.keep_s, self.size, self._known = ask, keep_s, size, {}
+    def __init__(self, ask, keep_s, size=2000, old_will_do=True):
+        self.ask, self.keep_s, self.size, self.old_will_do, self._known = ask, keep_s, size, old_will_do, {}
 
     def get(self, *key):
         hit = self._known.get(key)
@@ -81,7 +81,7 @@ class Lookup:
         try:
             answer = self.ask(*key)
         except (requests.RequestException, ValueError, KeyError, TypeError):
-            return hit[0] if hit else None
+            return hit[0] if hit and self.old_will_do else None
         while len(self._known) >= self.size:
             self._known.pop(next(iter(self._known)), None)
         self._known[key] = (answer, time.time())
@@ -216,13 +216,19 @@ def _aircraft_info(hex_id):
     return r.json()["response"]["aircraft"]
 
 
+def _heard(url, timeout):
+    """Aircraft as adsb.lol hears them. It says how long ago that was, which has to become a time before the answer ages here."""
+    found = get_json(url, timeout=timeout)["ac"]
+    return [{**a, "at": time.time() - a.get("seen_pos", 0)} for a in found]
+
+
 def _transponder(hex_id):
-    found = get_json(f"https://api.adsb.lol/v2/hex/{hex_id}", timeout=10)["ac"]
+    found = _heard(f"https://api.adsb.lol/v2/hex/{hex_id}", 10)
     return found[0] if found else None
 
 
 def _area(lat, lon, nm):
-    return get_json(f"https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/{nm}", timeout=15)["ac"]
+    return _heard(f"https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/{nm}", 15)
 
 
 def _forecast(places):
@@ -236,6 +242,6 @@ def _forecast(places):
 track = Lookup(_opensky_track, 120, 300)
 callsign_route = Lookup(_callsign_route, 6 * 3600)
 aircraft_info = Lookup(_aircraft_info, 86400)
-transponder = Lookup(_transponder, 5)
-area = Lookup(_area, 10, 200)
+transponder = Lookup(_transponder, 5, old_will_do=False)
+area = Lookup(_area, 10, 200, old_will_do=False)
 forecast = Lookup(_forecast, 900, 300)

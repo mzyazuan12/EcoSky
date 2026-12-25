@@ -153,11 +153,10 @@ def nearby(lat, lon, nm):
     seen = feeds.area.get(round(lat, 1), round(lon, 1), int(min(max(nm, 25), 250)))
     if seen is None:
         raise feeds.FeedDown("adsb.lol did not answer")
-    now = time.time()
     return [
         {"hex": a["hex"], "callsign": (a.get("flight") or "").strip(), "type": a.get("t", ""), "reg": a.get("r", ""),
          "lat": a["lat"], "lon": a["lon"], "alt_ft": a["alt_baro"], "speed_kt": round(a["gs"]), "track": round(a.get("track", 0)),
-         "climb_fpm": a.get("baro_rate", 0), "at": now - a.get("seen_pos", 0)}
+         "climb_fpm": a.get("baro_rate", 0), "at": a["at"]}
         for a in seen if "lat" in a and "gs" in a and isinstance(a.get("alt_baro"), (int, float)) and not a["hex"].startswith("~")
     ]
 
@@ -176,7 +175,7 @@ def flight(hex_id):
         return value if isinstance(value, (int, float)) else (float(column[i]) * factor if i is not None else 0.0)
 
     if "lat" in live:
-        lat, lon, at = live["lat"], live["lon"], time.time() - live.get("seen_pos", 0)
+        lat, lon, at = live["lat"], live["lon"], live["at"]
     else:
         lat, lon, at = float(snap.lat[i]), float(snap.lon[i]), float(snap.seen[i])
     alt_ft = 0.0 if live.get("alt_baro") == "ground" else pick("alt_baro", snap.alt, 1 / 0.3048)

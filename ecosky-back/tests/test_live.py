@@ -70,6 +70,27 @@ def test_an_expired_warning_puts_no_aircraft_in_danger(world, monkeypatch):
     assert not snap(state()).danger[0]
 
 
+def test_a_position_is_never_newer_than_when_it_was_heard(world, monkeypatch):
+    heard = {"hex": "abc123", "lat": 50.0, "lon": 0.0, "gs": 400, "alt_baro": 36000, "seen_pos": 2}
+    clock, answers = [1000.0], [{"ac": [heard]}, feeds.requests.ConnectionError()]
+
+    def ask(*a, **k):
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(feeds, "get_json", ask)
+    monkeypatch.setattr(feeds.time, "time", lambda: clock[0])
+    monkeypatch.setattr(feeds.area, "_known", {})
+    assert live.nearby(50, 0, 100)[0]["at"] == 998
+    clock[0] += 8  # remembered, not asked again
+    assert live.nearby(50, 0, 100)[0]["at"] == 998
+    clock[0] += 1200
+    with pytest.raises(feeds.FeedDown):
+        live.nearby(50, 0, 100)
+
+
 def test_there_may_be_no_flight_to_feature(world, monkeypatch):
     monkeypatch.setattr(live, "snapshot", lambda: snap())
     monkeypatch.setattr(live, "_featured", None)
