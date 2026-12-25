@@ -57,3 +57,7 @@ __pycache__/
 node_modules/
 *.log
 .DS_Store
+
+# EcoSky: downloaded data that can be fetched again
+ecosky-back/.cache/
+ecosky-back/train/archive/
