@@ -97,14 +97,15 @@ function Tracker({ world }: { world: World | null }) {
       <aside className="panel" aria-label="Flights and routes">
         <button type="button" className="grip" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show the map" : flights ? `${n(flights.summary.airborne)} aircraft. Search, filter or plan` : "Search, filter or plan"}</button>
         <div className="inner">
-          {hex ? <Card key={hex} hex={hex} flight={flight} error={mine?.error ?? null} now={now} onClose={() => pick(null)} /> : <>
+          {hex && <Card key={hex} hex={hex} flight={flight} error={mine?.error ?? null} now={now} onClose={() => pick(null)} />}
+          <div hidden={!!hex}>
             <div className="tabs" role="tablist">
               <button type="button" role="tab" aria-selected={tab === "sky"} onClick={() => setTab("sky")}>In the air</button>
               <button type="button" role="tab" aria-selected={tab === "plan"} onClick={() => setTab("plan")}>Plan a route</button>
             </div>
             <div hidden={tab !== "plan"}><Planner first={asked.get("from") && asked.get("to") ? [asked.get("from")!.toUpperCase(), asked.get("to")!.toUpperCase()] : undefined} shown={tab === "plan" && !hex} onPlan={onPlan} /><Tally /></div>
             {tab === "sky" && (flights ? <Sky f={flights} kept={kept} filter={filter} setFilter={setFilter} pick={pick} now={now} /> : <p className="lede">{error ?? "Asking OpenSky who is in the air."}</p>)}
-          </>}
+          </div>
         </div>
       </aside>
       <div className="keys">
@@ -116,7 +117,7 @@ function Tracker({ world }: { world: World | null }) {
       {world === null && <p className="lede nomap">This browser can’t draw the globe. Search, flight details and route planning still work.</p>}
       {at >= 0 && hover !== hex && <Pin to={{ lat: 0, lon: 0, hex: hover! }}>{flights!.callsign[at] || flights!.reg[at] || hover} {flights!.type[at]}</Pin>}
       {hex && flight && <Pin to={{ lat: flight.lat, lon: flight.lon, hex }}>{flight.callsign || flight.reg || hex}</Pin>}
-      {!showPlan && hex && flight?.route && <><Pin to={flight.route.origin} className="port">{town(flight.route.origin)}</Pin><Pin to={flight.route.destination} className="port">{town(flight.route.destination)}</Pin></>}
+      {hex && flight?.route && <><Pin to={flight.route.origin} className="port">{town(flight.route.origin)}</Pin><Pin to={flight.route.destination} className="port">{town(flight.route.destination)}</Pin></>}
     </main>
   );
 }
@@ -136,7 +137,7 @@ function Sky({ f, kept, filter, setFilter, pick, now }: { f: Flights; kept: numb
       <div className="field"><label htmlFor="find">Find a flight</label><input id="find" type="search" placeholder="Flight, registration, type or country" autoComplete="off" spellCheck={false} value={filter.text} onChange={(e) => setFilter({ ...filter, text: e.target.value })} /></div>
       <div className="row">
         <Button aria-pressed={filter.only === "contrail"} onClick={() => only("contrail")}>Leaving trails {n(s.contrails)}</Button>
-        <Button aria-pressed={filter.only === "danger"} onClick={() => only("danger")}>In a warning area {n(s.in_danger)}</Button>
+        <Button aria-pressed={filter.only === "danger"} onClick={() => only("danger")}>In a storm or warning {n(s.in_danger)}</Button>
         <Button aria-pressed={filter.only === "emergency"} onClick={() => only("emergency")}>Emergencies {n(s.emergencies.length)}</Button>
       </div>
       {kept ? <>
