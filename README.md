@@ -55,14 +55,14 @@ Fuel comes from the [Poll–Schumann model](ecosky-back/ecosky/data/NOTICE), whi
 
 ## How good is the agent?
 
-Over 60 random flights through 12 days of past weather it was never trained on, EcoSky's routes burnt **0.5% less fuel** than the shortest line. The best routes on the same grid would have saved 0.9%. The distance flown through forecast storms fell by 74%. The agent beat the shortest line on 42 of the 60 flights.
+Over 1,000 random flights through 12 days of past weather it was never trained on, EcoSky's routes burnt **0.9% less fuel** than the shortest line. The best routes on the same grid would have saved 1.2%. The distance flown through forecast storms fell by 91%. The agent beat the shortest line on 827 of the 1,000 flights.
 
 | Distance | Flights | EcoSky saves | Best possible |
 | --- | ---: | ---: | ---: |
-| Under 3,000 km | 10 | −0.1% | −0.0% |
-| 3,000 to 7,000 km | 26 | 0.3% | 0.6% |
-| Over 7,000 km | 24 | 0.7% | 1.1% |
-| **All** | **60** | **0.5%** | **0.9%** |
+| Under 3,000 km | 228 | 0.2% | 0.2% |
+| 3,000 to 7,000 km | 418 | 0.5% | 0.7% |
+| Over 7,000 km | 354 | 1.2% | 1.5% |
+| **All** | **1,000** | **0.9%** | **1.2%** |
 
 Savings on one flight can be much larger when the wind is strong, and are often close to zero when it isn't.
 
