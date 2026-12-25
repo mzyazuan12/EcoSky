@@ -1,0 +1,7 @@
+aircraft.csv and aircraft-synonyms.csv come from pycontrails 0.67.0
+(https://github.com/contrailcirrus/pycontrails), Copyright Breakthrough Energy,
+licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+They hold the parameters of the Poll-Schumann aircraft performance model:
+D.I.A. Poll and U. Schumann, The Aeronautical Journal, 2021.
+
+airports.csv is a selection from OurAirports (https://ourairports.com/data/), public domain.
