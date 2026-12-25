@@ -119,9 +119,8 @@ def _opensky_headers():
 def load_states():
     """The latest OpenSky snapshot. A copy on disk means a restart doesn't spend the day's allowance."""
     saved = CACHE / "states.json"
-    if saved.exists() and time.time() - saved.stat().st_mtime < opensky_interval():
-        data = json.loads(saved.read_text())
-    else:
+    data = json.loads(saved.read_text()) if saved.exists() else None
+    if not data or time.time() - data["time"] >= opensky_interval():
         data = get_json(OPENSKY, headers=_opensky_headers(), timeout=40)
         if not data.get("states"):
             raise ValueError("OpenSky sent an empty snapshot")

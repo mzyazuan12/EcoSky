@@ -84,6 +84,17 @@ def test_feed_that_never_worked_is_not_hammered():
     assert len(calls) == 1
 
 
+def test_a_saved_report_is_as_old_as_what_it_says(monkeypatch, tmp_path):
+    fresh = {"time": int(time.time()), "states": [["fresh"]]}
+    monkeypatch.setattr(feeds, "CACHE", tmp_path)
+    monkeypatch.setattr(feeds, "get_json", lambda *a, **k: fresh)
+    saved = tmp_path / "states.json"
+    saved.write_text(json.dumps({"time": time.time() - feeds.opensky_interval() - 1, "states": [["old"]]}))  # written just now
+    assert feeds.load_states()[0] == fresh
+    saved.write_text(json.dumps({"time": time.time() - 5, "states": [["recent"]]}))
+    assert feeds.load_states()[0]["states"] == [["recent"]]
+
+
 def test_half_an_opensky_account_is_no_account(monkeypatch):
     monkeypatch.setenv("OPENSKY_CLIENT_ID", "zebra-box")
     monkeypatch.delenv("OPENSKY_CLIENT_SECRET", raising=False)
