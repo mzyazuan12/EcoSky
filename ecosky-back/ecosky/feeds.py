@@ -7,6 +7,7 @@ import csv
 import gzip
 import io
 import json
+import logging
 import os
 import threading
 import time
@@ -20,12 +21,15 @@ from . import weather
 CACHE = Path(os.environ.get("ECOSKY_CACHE") or Path(__file__).parent.parent / ".cache")
 # Some hosts can't reach OpenSky. They read a copy of its positions kept elsewhere and go without tracks.
 COPY = os.environ.get("ECOSKY_STATES")
+# Where to ask for a newer copy, and the GitHub token that allows it.
+RENEW, COPY_TOKEN = os.environ.get("ECOSKY_RENEW"), os.environ.get("ECOSKY_TOKEN")
 OPENSKY = COPY or "https://opensky-network.org/api/states/all"
 OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 AIRCRAFT_DB = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz"
 SIGMETS = ("https://aviationweather.gov/api/data/isigmet?format=json", "https://aviationweather.gov/api/data/airsigmet?format=json")
 # Vercel pauses a server between requests, so there an answer is held back this many seconds for a download to finish.
 HOLD = 20 if os.environ.get("VERCEL") else 0
+log = logging.getLogger(__name__)
 http = requests.Session()
 http.headers["User-Agent"] = "EcoSky"
 
@@ -115,6 +119,8 @@ def opensky_interval():
 
 
 def _opensky_headers():
+    if COPY:
+        return {"Authorization": f"Bearer {COPY_TOKEN}", "Accept": "application/vnd.github.raw+json"} if COPY_TOKEN else {}
     account = _opensky_account()
     if not account:
         return {}
@@ -122,6 +128,21 @@ def _opensky_headers():
     r = http.post(OPENSKY_TOKEN, timeout=20, data={"grant_type": "client_credentials", "client_id": who, "client_secret": secret})
     r.raise_for_status()
     return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+
+_renewed = 0.0
+
+
+def _renew_copy():
+    """Start the job that saves a newer copy. It takes about a minute, so don't ask again right away."""
+    global _renewed
+    if not RENEW or not COPY_TOKEN or time.time() - _renewed < 180:
+        return
+    _renewed = time.time()
+    try:
+        http.post(RENEW, headers=_opensky_headers(), json={"ref": "main"}, timeout=10).raise_for_status()
+    except requests.RequestException as e:
+        log.warning("could not ask for new positions: %s", e)
 
 
 def load_states():
@@ -132,6 +153,8 @@ def load_states():
         data = get_json(OPENSKY, headers=_opensky_headers(), timeout=40)
         if not data.get("states"):
             raise ValueError("OpenSky sent an empty snapshot")
+        if time.time() - data["time"] >= opensky_interval():
+            _renew_copy()
         if time.time() - data["time"] > 3 * 3600:
             raise ValueError("The newest positions are hours old")
         _save(saved, json.dumps(data).encode())

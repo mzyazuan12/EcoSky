@@ -123,6 +123,35 @@ def test_positions_that_are_hours_old_are_not_live(monkeypatch, tmp_path):
         feeds.load_states()
 
 
+def test_an_old_copy_of_the_positions_is_renewed(monkeypatch, tmp_path):
+    posted, age, now = [], [60], [1e9]
+
+    def post(url, **k):
+        posted.append((url, k["headers"]["Authorization"]))
+        raise feeds.requests.ConnectionError()  # asking may fail, and the old copy still counts
+
+    monkeypatch.setattr(feeds, "CACHE", tmp_path)
+    monkeypatch.setattr(feeds, "COPY", "https://example.com/states.json")
+    monkeypatch.setattr(feeds, "RENEW", "https://example.com/renew")
+    monkeypatch.setattr(feeds, "COPY_TOKEN", "zebra-box")
+    monkeypatch.setattr(feeds, "_renewed", 0.0)
+    monkeypatch.setattr(feeds.time, "time", lambda: now[0])
+    monkeypatch.setattr(feeds, "get_json", lambda *a, **k: {"time": now[0] - age[0], "states": [["here"]]})
+    monkeypatch.setattr(feeds.http, "post", post)
+    feeds.load_states()
+    assert posted == []
+    now[0] += 1000
+    age[0] = 1200
+    assert feeds.load_states()[0]["states"] == [["here"]]
+    feeds.load_states()  # asked a moment ago
+    assert posted == [("https://example.com/renew", "Bearer zebra-box")]
+    now[0] += 200
+    age[0] = 86400
+    with pytest.raises(ValueError):
+        feeds.load_states()
+    assert len(posted) == 2
+
+
 def test_having_no_flight_to_feature_is_not_shared(client, monkeypatch):
     monkeypatch.setattr(live, "featured", lambda: None)
     assert "s-maxage" not in client.get("/api/featured").headers.get("Cache-Control", "")
