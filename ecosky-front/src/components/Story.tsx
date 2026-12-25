@@ -210,7 +210,7 @@ function busiest(points: number[][]): number[] | null {
 const SOURCES: [string, string, string, string][] = [
   ["OpenSky Network", "Where every aircraft is and how it is moving.", "A new snapshot of the whole sky about every 15 minutes, or every 90 seconds with a free OpenSky account.", "https://opensky-network.org"],
   ["adsb.lol", "Fresh positions and cockpit settings close up.", "Asked again every 10 seconds for the part of the map you zoom in to.", "https://adsb.lol"],
-  ["adsbdb", "Which airports a flight number runs between.", "Checked against where the aircraft really took off, because flight numbers get reused.", "https://www.adsbdb.com"],
+  ["adsbdb", "Which airports a flight number runs between.", "Left out when the aircraft is nowhere near that route, because flight numbers get reused.", "https://www.adsbdb.com"],
   ["tar1090-db", "The type and registration of each aircraft.", "Refreshed once a month.", "https://github.com/wiedehopf/tar1090-db"],
   ["NOAA GFS", "Wind, temperature and humidity at five cruising heights, and how tall the storms are.", "The newest forecast, on a one-degree grid.", "https://www.nco.ncep.noaa.gov/pmb/products/gfs/"],
   ["Aviation Weather Center", "Official warnings for storms, turbulence, ice, ash and mountain waves.", "Checked every 10 minutes.", "https://aviationweather.gov"],
