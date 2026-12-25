@@ -24,8 +24,8 @@ Pick two airports and a trained agent looks for a cheaper way through today's wi
 
 ## What it does
 
-- **Tracks live flights.** Positions, height, speed, type and registration come from OpenSky. EcoSky adds the fuel burnt, the CO₂, whether the aircraft is leaving a lasting trail, and whether it is inside a forecast storm or an official warning area.
-- **Follows one aircraft.** Click it to see its route, the track it has flown, its fuel so far, the time left and what is flying nearby.
+- **Tracks live flights.** Positions, height and speed come from OpenSky, types and registrations from tar1090-db. EcoSky adds the fuel burnt, the CO₂, whether the aircraft is leaving a lasting trail, and whether it is inside a forecast storm or an official warning area.
+- **Follows one aircraft.** Click it to see its route, the track it has flown, its fuel so far, the time left and any warning it is inside.
 - **Shows the sky.** Wind, tall storms and trail-forming air come from the NOAA forecast. Warnings for thunderstorms, turbulence, ice and ash come from the Aviation Weather Center.
 - **Plans a route.** The agent's route is shown next to the shortest line and the best route an exact search can find, with fuel, time, storms, trails and traffic for all three.
 
