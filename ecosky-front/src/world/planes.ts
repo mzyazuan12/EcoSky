@@ -24,6 +24,7 @@ export class Planes {
   private geometry = new THREE.BufferGeometry();
   private epoch = Date.now() / 1000;
   private blendFrom = -10;
+  private show: ((i: number) => boolean) | null = null;
 
   constructor(px: { value: number }) {
     this.uniforms.uPx = px;
@@ -108,16 +109,19 @@ export class Planes {
       let i = this.index.get(a.hex);
       if (i === undefined) {
         if (this.count >= ROOM) continue;
-        i = this.count++; this.hex.push(a.hex); this.index.set(a.hex, i); this.look.set([-1, 0, 0, 1], i * 4); this.from.set([0, 0, 0], i * 3);
+        i = this.count++; this.hex.push(a.hex); this.index.set(a.hex, i); this.look.set([-1, 0, 0, this.shown(i)], i * 4); this.from.set([0, 0, 0], i * 3);
       }
       this.write(i, a.lat, a.lon, a.alt_ft, a.speed_kt, a.track, a.climb_fpm, a.at);
     }
     this.blendFrom = now; this.touch();
   }
 
+  private shown(i: number) { return !this.show || this.show(i) ? 1 : 0.07; }
+
   /** Show only these, or everything. */
   only(show: ((i: number) => boolean) | null) {
-    for (let i = 0; i < this.count; i++) this.look[i * 4 + 3] = !show || show(i) ? 1 : 0.07;
+    this.show = show;
+    for (let i = 0; i < this.count; i++) this.look[i * 4 + 3] = this.shown(i);
     this.geometry.attributes.aLook.needsUpdate = true;
   }
 
