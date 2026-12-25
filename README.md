@@ -18,7 +18,7 @@ Pick two airports and a trained agent looks for a cheaper way through today's wi
 
 <img src="docs/hero.jpg" width="1000" alt="The EcoSky home page: thousands of aircraft glowing over North America">
 
-<sub>The home page on 25 December 2026, with 5,614 aircraft in the air.</sub>
+<sub>The home page on 25 December 2026, with 5,987 aircraft in the air.</sub>
 
 </div>
 
