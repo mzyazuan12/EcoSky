@@ -1,8 +1,9 @@
 """The Gymnasium environment the route agent learns in.
 
 One episode is one flight: a random pair of airports, a random aircraft that can
-make the trip and a random archived day of real weather. The reward is the share of
-fuel saved against the great circle, with time inside storms counted as extra fuel.
+make the trip and a random archived day of real weather. Each move is rewarded by
+what it does to the cheapest cost still possible, so a perfect flight scores 0 and
+flying the great circle scores about -1, on calm trips and stormy ones alike.
 """
 import csv
 import sys
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from ecosky import geo
 from ecosky.agent import ACTIONS, SIZE, View
 from ecosky.performance import DATA, fleet
-from ecosky.route import LEVELS_M, SIDE, STAGES, CannotFly, Route, height_fuel
+from ecosky.route import SIDE, STAGES, CannotFly, Route
 from train.archive import load
 
 
@@ -74,20 +75,21 @@ class RouteEnv(gymnasium.Env):
             self.trips = Trips("train", self.np_random, extra_storms=True)
         self.route = self.trips.next()
         self.view = View(self.route)
-        self.total = self.route.direct.cost.sum()
+        self.left = self.route.solve()[1]
+        direct, best = self.route.direct.cost.sum(), self.left[0, SIDE, self.route.start]
+        self.scale = max(direct - best, 0.003 * direct)  # a trip with nothing to gain would divide by zero
         self.i, self.j, self.level, self.mass = 0, SIDE, self.route.start, self.route.mass
         return self.view.at(0, self.j, self.level, self.mass), {}
 
     def step(self, action):
-        i, before = self.i, self.level
+        i, before, could = self.i, self.level, self.left[self.i, self.j, self.level]
         self.j, self.level, burn, storm = self.route.step(i, self.j, before, self.mass, *ACTIONS[action])
         self.mass -= burn
         cost = burn + storm
         self.i += 1
         done = self.i == STAGES
         if done:
-            cost += height_fuel(self.mass, LEVELS_M[self.route.start] - LEVELS_M[self.level])
             seen = np.zeros(SIZE, np.float32)
         else:
             seen = self.view.at(self.i, self.j, self.level, self.mass)
-        return seen, float(100 * (self.route.direct.cost[i] - cost) / self.total), done, False, {}
+        return seen, float((could - cost - self.left[self.i, self.j, self.level]) / self.scale), done, False, {}
