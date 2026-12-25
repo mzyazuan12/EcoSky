@@ -5,7 +5,7 @@ import time
 import pytest
 
 import app
-from ecosky import agent, feeds, planner
+from ecosky import agent, feeds, live, planner
 from ecosky.feeds import Feed, FeedDown
 
 
@@ -93,6 +93,27 @@ def test_a_caller_that_cannot_wait_still_starts_the_download():
     assert time.time() - before < 1
     go.set()
     assert f.get() == "wind"
+
+
+def test_a_host_that_pauses_between_requests_loads_before_it_answers(monkeypatch):
+    monkeypatch.setattr(feeds, "PAUSES", True)
+    answers = [("wind", 1.0), ("newer wind", time.time())]
+    f = Feed(lambda: answers.pop(0), every=60)
+    assert f.get(wait=False) == "wind"
+    f._tried = 0  # as if a minute had passed
+    assert f.get(wait=False) == "newer wind"
+
+
+def test_only_finished_answers_are_shared_between_visitors(client, monkeypatch):
+    assert "s-maxage" in client.get("/api/flights").headers["Cache-Control"]
+    assert "s-maxage" not in client.get("/api/flights/zzz").headers.get("Cache-Control", "")
+
+    def loading(wait=True):
+        raise FeedDown("still loading")
+    monkeypatch.setattr(feeds.types, "get", loading)
+    monkeypatch.setattr(live, "_latest", None)
+    r = client.get("/api/flights")
+    assert r.json["whole"] is False and "s-maxage" not in r.headers.get("Cache-Control", "")
 
 
 def test_a_saved_report_is_as_old_as_what_it_says(monkeypatch, tmp_path):

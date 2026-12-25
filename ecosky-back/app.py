@@ -31,6 +31,20 @@ def source_down(e):
     return jsonify(error="A live data source is not answering. Try again in a minute."), 503
 
 
+# Seconds a shared cache in front of the server may keep an answer, and how much longer it may
+# hand out the old one while it asks for a new one.
+SHARED = {"/api/flights": (30, 600), "/api/featured": (60, 600), "/api/sky": (600, 3600), "/api/warnings": (120, 600),
+          "/api/airports": (86400, 86400), "/api/aircraft": (86400, 86400), "/api/results": (86400, 86400)}
+
+
+@app.after_request
+def share(response):
+    if request.path in SHARED and response.status_code == 200 and "Cache-Control" not in response.headers:
+        fresh, stale = SHARED[request.path]
+        response.headers["Cache-Control"] = f"public, max-age=0, s-maxage={fresh}, stale-while-revalidate={stale}"
+    return response
+
+
 @app.after_request
 def squeeze(response):
     if "gzip" in request.headers.get("Accept-Encoding", "") and response.status_code == 200 and (response.content_length or 0) > 2000:
@@ -47,7 +61,9 @@ def status():
 
 @app.get("/api/flights")
 def flights():
-    return Response(json.dumps(live.snapshot().table(), separators=(",", ":")), mimetype="application/json")
+    table = live.snapshot().table()
+    headers = None if table["whole"] else {"Cache-Control": "no-store"}
+    return Response(json.dumps(table, separators=(",", ":")), headers=headers, mimetype="application/json")
 
 
 @app.get("/api/flights/<hex_id>")

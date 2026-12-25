@@ -308,7 +308,7 @@ def featured():
         best = None
         for i in cruising[np.argsort(-snap.fuel[cruising])][:8]:
             f = flight(str(snap.hex[i]))
-            if not f or not f["route"] or not f["burnt_kg"]:
+            if not f or not f["route"] or not (f["burnt_kg"] or feeds.COPY):
                 continue
             # The most complete story is a flight around its middle.
             if best is None or abs(f["route"]["done"] - 0.6) < abs(best["route"]["done"] - 0.6):

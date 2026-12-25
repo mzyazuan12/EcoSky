@@ -18,11 +18,14 @@ import requests
 from . import weather
 
 CACHE = Path(os.environ.get("ECOSKY_CACHE") or Path(__file__).parent.parent / ".cache")
-# Some hosts can't reach OpenSky, so a copy of its answer kept elsewhere will do.
-OPENSKY = os.environ.get("ECOSKY_STATES") or "https://opensky-network.org/api/states/all"
+# Some hosts can't reach OpenSky. They read a copy of its positions kept elsewhere and go without tracks.
+COPY = os.environ.get("ECOSKY_STATES")
+OPENSKY = COPY or "https://opensky-network.org/api/states/all"
 OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 AIRCRAFT_DB = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz"
 SIGMETS = ("https://aviationweather.gov/api/data/isigmet?format=json", "https://aviationweather.gov/api/data/airsigmet?format=json")
+# Vercel pauses a server between requests, so a download left running behind an answer would never finish.
+PAUSES = bool(os.environ.get("VERCEL"))
 http = requests.Session()
 http.headers["User-Agent"] = "EcoSky"
 
@@ -39,7 +42,7 @@ class Feed:
 
     def get(self, wait=True):
         """The latest value. When there has never been one, wait for it, or give up and let it load behind you."""
-        if self.value is None and wait:
+        if self.value is None and (wait or PAUSES):
             with self._lock:
                 if self.value is None:
                     if time.time() - self._tried < 15:
@@ -48,7 +51,10 @@ class Feed:
             if self.value is None:
                 raise FeedDown(self.error)
         elif time.time() - max(self.at, self._tried - self.every + 60) > self.every and self._lock.acquire(blocking=False):
-            threading.Thread(target=self._refresh_and_release, daemon=True).start()
+            if PAUSES:
+                self._refresh_and_release()
+            else:
+                threading.Thread(target=self._refresh_and_release, daemon=True).start()
         if self.value is None:
             raise FeedDown(self.error)
         return self.value
@@ -200,6 +206,8 @@ def in_force():
 # --- one aircraft or one place ----------------------------------------------
 
 def _opensky_track(hex_id):
+    if COPY:
+        return None
     return get_json("https://opensky-network.org/api/tracks/all", params={"icao24": hex_id, "time": 0})["path"]
 
 

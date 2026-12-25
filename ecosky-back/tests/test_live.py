@@ -116,6 +116,24 @@ def test_a_position_is_never_newer_than_when_it_was_heard(world, monkeypatch):
         live.nearby(50, 0, 100)
 
 
+def test_a_flight_is_featured_where_no_tracks_can_be_had(world, monkeypatch):
+    def place(iata, lat, lon):
+        return {"iata_code": iata, "name": iata, "municipality": iata, "latitude": lat, "longitude": lon}
+
+    asked = []
+    monkeypatch.setattr(feeds.types, "get", lambda wait=True: {"hex": np.array([0xABC123], np.uint32), "type": np.array(["B77W"]), "reg": np.array(["G-TEST"])})
+    monkeypatch.setattr(feeds, "COPY", "https://example.com/states.json")
+    monkeypatch.setattr(feeds, "get_json", lambda url, **k: asked.append(url) or {"ac": []})
+    monkeypatch.setattr(feeds.callsign_route, "get", lambda c: {"origin": place("AAA", 50, -20), "destination": place("BBB", 50, 20)})
+    monkeypatch.setattr(feeds.aircraft_info, "get", lambda h: None)
+    monkeypatch.setattr(live.planner, "airports", lambda: {})
+    monkeypatch.setattr(live, "snapshot", lambda: snap(state()))
+    monkeypatch.setattr(live, "_featured", None)
+    f = live.featured()
+    assert f["hex"] == "abc123" and f["flown"] == [] and f["burnt_kg"] is None
+    assert not [url for url in asked if "opensky" in url]
+
+
 def test_there_may_be_no_flight_to_feature(world, monkeypatch):
     monkeypatch.setattr(live, "snapshot", lambda: snap())
     monkeypatch.setattr(live, "_featured", None)
