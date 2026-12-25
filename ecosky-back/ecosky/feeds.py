@@ -24,8 +24,8 @@ OPENSKY = COPY or "https://opensky-network.org/api/states/all"
 OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 AIRCRAFT_DB = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz"
 SIGMETS = ("https://aviationweather.gov/api/data/isigmet?format=json", "https://aviationweather.gov/api/data/airsigmet?format=json")
-# Vercel pauses a server between requests, so a download left running behind an answer would never finish.
-PAUSES = bool(os.environ.get("VERCEL"))
+# Vercel pauses a server between requests, so there an answer is held back this many seconds for a download to finish.
+HOLD = 20 if os.environ.get("VERCEL") else 0
 http = requests.Session()
 http.headers["User-Agent"] = "EcoSky"
 
@@ -42,7 +42,7 @@ class Feed:
 
     def get(self, wait=True):
         """The latest value. When there has never been one, wait for it, or give up and let it load behind you."""
-        if self.value is None and (wait or PAUSES):
+        if self.value is None and wait:
             with self._lock:
                 if self.value is None:
                     if time.time() - self._tried < 15:
@@ -51,10 +51,9 @@ class Feed:
             if self.value is None:
                 raise FeedDown(self.error)
         elif time.time() - max(self.at, self._tried - self.every + 60) > self.every and self._lock.acquire(blocking=False):
-            if PAUSES:
-                self._refresh_and_release()
-            else:
-                threading.Thread(target=self._refresh_and_release, daemon=True).start()
+            load = threading.Thread(target=self._refresh_and_release, daemon=True)
+            load.start()
+            load.join(HOLD)
         if self.value is None:
             raise FeedDown(self.error)
         return self.value
