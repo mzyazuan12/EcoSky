@@ -90,12 +90,14 @@ cd ecosky-front && npm run check                       # types, lint and tests
 cd ecosky-back && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest
 ```
 
-The public site is two Vercel projects, one for each folder. OpenSky doesn't answer Vercel, so [a scheduled GitHub job](.github/workflows/positions.yml) saves its positions to the `live` branch and the server reads them from there. Three settings make that work:
+The public site is two Vercel projects, one for each folder. OpenSky doesn't answer Vercel, so [a GitHub job](.github/workflows/positions.yml) saves its positions to the `live` branch and the server reads them from there. GitHub often skips scheduled runs, so the server also starts the job itself when someone visits and the positions are over 15 minutes old. These settings make that work:
 
 | Folder | Setting | Value |
 | --- | --- | --- |
 | `ecosky-front` | `ECOSKY_API` | the address of the server |
 | `ecosky-back` | `ECOSKY_STATES` | the address of the saved positions |
+| `ecosky-back` | `ECOSKY_RENEW` | the address that starts the job |
+| `ecosky-back` | `ECOSKY_TOKEN` | a GitHub token that may only run this repository's actions |
 | `ecosky-back` | `ECOSKY_CACHE` | a folder it may write to, such as `/tmp/ecosky` |
 
 After a change, run `vercel deploy --prod` in the folder you changed.

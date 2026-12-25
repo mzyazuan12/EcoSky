@@ -1,6 +1,7 @@
 name: Fetch aircraft positions
 # The hosted site runs where OpenSky doesn't answer, so this keeps the newest
-# answer on the "live" branch, always as a single commit.
+# answer on the "live" branch, always as a single commit. GitHub skips many scheduled
+# runs, so the server also starts this when a visitor finds the positions old.
 on:
   schedule: [{ cron: "7,22,37,52 * * * *" }]
   workflow_dispatch:
