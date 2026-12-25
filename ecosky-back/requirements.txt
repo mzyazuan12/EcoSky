@@ -3,3 +3,4 @@ waitress==3.0.*
 requests>=2.32
 numpy>=2.0
 eccodes>=2.40
+eccodeslib>=2.40; platform_system != "Windows"  # eccodes needs it, but some installers don't notice
