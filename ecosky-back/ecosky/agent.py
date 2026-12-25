@@ -14,7 +14,7 @@ MODEL = Path(__file__).parent / "data" / "agent.npz"
 AHEAD = np.array([1, 2, 4, 7, 11, 16, 23, 31])  # stages it looks ahead
 ACROSS = np.array([-12, -8, -5, -2, 0, 2, 5, 8, 12])  # lateral steps to either side
 ACTIONS = [(int(t), int(c)) for t in TURNS for c in CLIMBS]
-SIZE = 2 * len(AHEAD) * len(ACROSS) + len(ACTIONS) + 6
+SIZE = 2 * len(AHEAD) * len(ACROSS) + 2 * len(AHEAD) + len(ACTIONS) + 6
 _BAD = 0.5  # stands for "can't go there": as costly as a storm
 _PAD = int(ACROSS.max())
 
@@ -48,8 +48,11 @@ class View:
                 now[:, c] = (burn[:, new] + height_fuel(mass, LEVELS_M[new] - LEVELS_M[level])) / self.stage_cost - 1
         state = [i / STAGES, (j - SIDE) / SIDE, level / len(LEVELS_M), min(1, 2 * (STAGES - i) / SIDE) - abs(j - SIDE) / SIDE,
                  route.km / 15000, (mass - route.plane.oew) / (route.plane.mtow - route.plane.oew)]
-        return np.concatenate([5 * self.ahead[rows, columns, level].ravel(), 5 * self.best[rows, columns].ravel(),
-                               5 * np.clip(now, -_BAD, _BAD).ravel(), state]).astype(np.float32)
+        here = self.ahead[rows, columns, level]
+        up_down = [self.ahead[rows[:, 0], j + _PAD, k] if 0 <= k < len(LEVELS_M) else np.full(len(AHEAD), _BAD) for k in (level - 1, level + 1)]
+        # Most moves differ by a fraction of a percent, so they are shown against the cheapest one and magnified.
+        moves = np.clip(50 * (now - now.min()), 0, 5)
+        return np.concatenate([5 * here.ravel(), 5 * self.best[rows, columns].ravel(), 5 * np.concatenate(up_down), moves.ravel(), state]).astype(np.float32)
 
 
 @lru_cache(maxsize=1)
