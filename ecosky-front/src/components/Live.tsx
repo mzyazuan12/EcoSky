@@ -97,7 +97,7 @@ function Tracker({ world }: { world: World | null }) {
       <aside className="panel" aria-label="Flights and routes">
         <button type="button" className="grip" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show the map" : flights ? `${n(flights.summary.airborne)} aircraft. Search, filter or plan` : "Search, filter or plan"}</button>
         <div className="inner">
-          {hex ? <Card hex={hex} flight={flight} error={mine?.error ?? null} now={now} onClose={() => pick(null)} /> : <>
+          {hex ? <Card key={hex} hex={hex} flight={flight} error={mine?.error ?? null} now={now} onClose={() => pick(null)} /> : <>
             <div className="tabs" role="tablist">
               <button type="button" role="tab" aria-selected={tab === "sky"} onClick={() => setTab("sky")}>In the air</button>
               <button type="button" role="tab" aria-selected={tab === "plan"} onClick={() => setTab("plan")}>Plan a route</button>
