@@ -139,7 +139,7 @@ tbody th,th:first-child,td:first-child{text-align:left;padding-left:0}
 /* Live map */
 .live{position:fixed;inset:0}
 .panel{position:absolute;inset:0 auto 0 0;width:min(440px,38vw);pointer-events:auto;background:linear-gradient(90deg,#000 72%,transparent)}
-.panel .inner{height:100%;overflow:auto;scrollbar-width:none;padding:84px 56px 40px var(--edge);overscroll-behavior:contain}
+.panel .inner{height:100%;overflow:auto;scrollbar-width:none;padding:84px 56px 40px var(--edge);overscroll-behavior:contain;mask-image:linear-gradient(transparent 58px,#000 84px)}
 .grip{display:none}
 .tabs{display:flex;gap:22px;margin-bottom:26px}
 .tabs button,.back{background:none;border:0;padding:4px 0;font-size:15px;color:var(--soft);border-bottom:1px solid transparent}
@@ -191,7 +191,7 @@ tbody th,th:first-child,td:first-child{text-align:left;padding-left:0}
   .open .panel{height:62svh}
   .grip{display:block;width:100%;height:55px;background:none;border:0;font-size:15px;text-align:left;padding:0 var(--edge)}
   .open .grip{text-decoration:underline;text-underline-offset:.22em;text-decoration-thickness:1px}
-  .panel .inner{height:calc(100% - 55px);padding:6px var(--edge) 30px}.live:not(.open) .inner{visibility:hidden}
+  .panel .inner{height:calc(100% - 55px);padding:6px var(--edge) 30px;mask-image:none}.live:not(.open) .inner{visibility:hidden}
   .keys{left:var(--edge);bottom:calc(72px + env(safe-area-inset-bottom));align-items:flex-start;gap:10px}.open .keys{display:none}.layers{justify-content:flex-start}.zoom,.keys .scale{display:none}
   .nomap{left:var(--edge);top:18%}
   .pin{font-size:13px}
