@@ -82,7 +82,7 @@ function Tracker({ world }: { world: World | null }) {
   }, [world]);
 
   // Lines on the globe: the route being planned, or the chosen flight's track.
-  const showPlan = tab === "plan" && plan;
+  const showPlan = tab === "plan" && !hex && plan;
   useEffect(() => { world?.ways.set(showPlan ? planWays(showPlan) : flight ? flightWays(flight) : [], world.now()); }, [world, showPlan, flight]);
   useEffect(() => {
     if (!world || !showPlan) return;
