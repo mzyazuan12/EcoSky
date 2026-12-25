@@ -46,6 +46,15 @@ def test_optimum_goes_round_a_storm(world):
     assert r.optimum().storm_km < 50
 
 
+def test_best_cost_worked_out_ahead_is_what_the_flight_then_costs(world):
+    # Storms nearly everywhere, so any slip between fuel and storm cost shows.
+    world.storm[:, :, 20:340] = 15000
+    r = route(world)
+    ahead = r.solve()[1][0, r.direct.lateral[0], r.start]
+    assert r.direct.storm_km > 3000
+    assert r.optimum().cost.sum() == pytest.approx(ahead, rel=0.001)
+
+
 def test_warning_area_blocks_only_its_heights_and_hours(world):
     now = time.time()
     area = [[45, 170], [55, 170], [55, -170], [45, -170]]  # across the date line

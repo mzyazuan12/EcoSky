@@ -42,6 +42,7 @@ class Flown:
     storm_km: float
     contrail_km: float
     cost: np.ndarray  # fuel plus storm cost of each stage
+    mass: np.ndarray  # kg at the start of each stage
 
 
 class Route:
@@ -179,7 +180,7 @@ class Route:
     def fly(self, choose):
         """Fly the whole trip. `choose(i, j, level, mass)` returns (turn, climb) for each stage."""
         j, level, mass = SIDE, self.start, self.mass
-        lateral, levels, cost = [j], [level], []
+        lateral, levels, cost, masses = [j], [level], [], []
         fuel, seconds = self.climb[0] + self.descent[0], self.climb[2] + self.descent[2]
         km, storm_km, contrail_km = self.climb[1] + self.descent[1], 0.0, 0.0
         for i in range(STAGES):
@@ -189,6 +190,7 @@ class Route:
             seconds += float(self.seconds[i, j, turn, level2])
             storm_km += d * float(self.storm[i, j, turn, level2])
             contrail_km += d * (self.contrail[i, j, level2] / 2 + self.contrail[i + 1, j2, level2] / 2)
+            masses.append(mass)
             km, fuel, mass = km + d, fuel + burn, mass - burn
             cost.append(burn + storm)
             j, level = j2, level2
@@ -197,20 +199,25 @@ class Route:
         # Height left at the end is worth fuel on the way down.
         credit = height_fuel(mass, LEVELS_M[self.start] - LEVELS_M[level])
         cost[-1] += credit
-        return Flown(lateral, levels, fuel + credit, seconds / 60, km, storm_km, float(contrail_km), np.array(cost))
+        return Flown(lateral, levels, fuel + credit, seconds / 60, km, storm_km, float(contrail_km), np.array(cost), np.array(masses))
 
     def _direct_plan(self):
         """The great circle, stepping up as the aircraft gets lighter. No knowledge of wind."""
         return lambda i, j, level, mass: (0, int(np.clip(self._best_level(mass) - level, -1, 1)))
 
     def optimum(self):
-        """The cheapest plan there is on this grid, found by working backwards from the end."""
-        burnt = np.concatenate([[0], np.cumsum(self.direct.cost)[:-1]])
-        masses = self.mass - burnt
+        """The cheapest plan there is on this grid."""
+        best = self.solve()[0]
+        return self.fly(lambda i, j, level, mass: best[i, j, level])
+
+    def solve(self):
+        """Work backwards from the end: the best move from every place, and what the rest of the trip then costs."""
+        masses = self.direct.mass  # the best route burns nearly the same, so its weight is close enough
         nl = len(LEVELS_M)
         value = np.full((WIDTH, nl), np.inf)
         value[SIDE] = [height_fuel(masses[-1], LEVELS_M[self.start] - h) for h in LEVELS_M]
-        best = np.zeros((STAGES, WIDTH, nl, 2), int)
+        best, left = np.zeros((STAGES, WIDTH, nl, 2), int), np.zeros((STAGES + 1, WIDTH, nl))
+        left[STAGES] = value
         inside = (_TURN_TO >= 0) & (_TURN_TO < WIDTH)
         to = np.clip(_TURN_TO, 0, WIDTH - 1)
         for i in reversed(range(STAGES)):
@@ -227,7 +234,8 @@ class Route:
             pick = flat.argmin(-1)
             value = np.take_along_axis(flat, pick[..., None], -1)[..., 0]
             best[i, ..., 0], best[i, ..., 1] = TURNS[pick // len(CLIMBS)], CLIMBS[pick % len(CLIMBS)]
-        return self.fly(lambda i, j, level, mass: best[i, j, level])
+            left[i] = value
+        return best, left
 
     def path(self, flown):
         """The flown line as [lat, lon, altitude m], runway to runway."""

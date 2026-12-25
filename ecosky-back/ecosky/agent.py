@@ -24,8 +24,7 @@ class View:
 
     def __init__(self, route):
         self.route = route
-        burnt = np.concatenate([[0], np.cumsum(route.direct.cost)[:-1]])
-        masses = route.mass - burnt
+        masses = route.direct.mass
         flow = np.stack([route.flow(m) for m in masses])[:, None]
         self.stage_cost = float(route.direct.cost.mean())
         ahead = flow * route.warmth[:, :, 2] * route.seconds[:, :, 2] * (1 + STORM_COST * route.storm[:, :, 2])
