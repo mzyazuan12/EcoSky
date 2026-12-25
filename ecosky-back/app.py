@@ -96,7 +96,7 @@ def results():
 
 @app.post("/api/routes")
 def routes():
-    """{"origin": "LHR" or [lat, lon], "destination": ..., "aircraft": "B77W", "altitude_ft": 35000 if already flying}"""
+    """{"origin": "LHR" or [lat, lon], "destination": ..., "aircraft": "B77W", "altitude_ft": 35000 if already cruising}"""
     ask = request.get_json(silent=True)
     if not isinstance(ask, dict):
         raise BadRequest("Send a JSON object with an origin and a destination")
@@ -105,8 +105,7 @@ def routes():
     if code is not None and (not isinstance(code, str) or not aircraft(code)):
         raise BadRequest("There is no fuel model for that aircraft type")
     if height is not None:
-        height = _number(height, "altitude_ft", 0, 60000)
-        height = height if height >= 25000 else None
+        height = _number(height, "altitude_ft", 25000, 60000)
     planned = planner.plan(origin, destination, code, height)
     for route in planned["routes"].values():
         route["traffic"] = live.along(route["path"])

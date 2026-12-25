@@ -188,7 +188,7 @@ function Card({ hex, flight: f, error, now, onClose }: { hex: string; flight: Fl
         : f.took_off_from ? <p>Took off from {town(f.took_off_from)}. Where it is going isn’t known.</p> : <p>Its route isn’t known.</p>}
       <dl className="facts">{facts.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {f.warnings.map((w, i) => <p key={i} className="warned">{hazard(w.hazard)} warning, {w.where}, up to {n(w.top_ft)} ft</p>)}
-      {r && f.alt_ft > 20000 && km(f.lat, f.lon, r.destination.lat, r.destination.lon) > 600 && <Button disabled={busy} onClick={() => go({ origin: [f.lat, f.lon], destination: [r.destination.lat, r.destination.lon], ...(f.type && { aircraft: f.type }), altitude_ft: f.alt_ft })}>{busy ? "Working it out" : "Find a better way from here"}</Button>}
+      {r && f.alt_ft >= 25000 && km(f.lat, f.lon, r.destination.lat, r.destination.lon) > 600 && <Button disabled={busy} onClick={() => go({ origin: [f.lat, f.lon], destination: [r.destination.lat, r.destination.lon], ...(f.type && { aircraft: f.type }), altitude_ft: f.alt_ft })}>{busy ? "Working it out" : "Find a better way from here"}</Button>}
       {refused && <p className="bad">{refused}</p>}
       {plan && <Answer plan={plan} busy={busy} />}
       <p className="small">{f.source === "transponder" ? "Heard from its transponder" : "From the last whole-sky report"} {ago(Math.max(0, now / 1000 - f.at))}, at {place(f.lat, f.lon)}.{error && ` ${error}`}</p>

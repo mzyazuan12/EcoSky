@@ -111,6 +111,13 @@ def test_expired_warnings_are_not_shown(client, monkeypatch):
     assert [w["where"] for w in client.get("/api/warnings").json] == ["still on"]
 
 
+def test_an_aircraft_that_is_still_climbing_is_refused(client):
+    ask = {"origin": [51.4, -0.4], "destination": "JFK", "altitude_ft": 22000}
+    r = client.post("/api/routes", json=ask)
+    assert r.status_code == 400 and "25000" in r.json["error"]
+    assert client.post("/api/routes", json={**ask, "altitude_ft": 25000}).status_code == 200
+
+
 def test_many_visitors_cause_one_download():
     calls = []
 
