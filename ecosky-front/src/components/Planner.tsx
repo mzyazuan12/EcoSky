@@ -68,19 +68,24 @@ export function Planner({ first, shown, onPlan }: { first?: [string, string]; sh
 
 const NAMES = { direct: "Shortest line", agent: "The agent", optimum: "Best possible" } as const;
 export function Answer({ plan, busy = false }: { plan: Plan; busy?: boolean }) {
-  const { direct, agent } = plan.routes;
+  const { direct } = plan.routes;
   const thunder = plan.weather?.filter((w) => w.thunder).length;
-  const row = (k: keyof typeof NAMES, w: Way) => (
-    <tr key={k} data-way={k} className={plan.chosen === k ? "pick" : ""}>
-      <th scope="row">{NAMES[k]}</th><td>{tonnes(w.fuel_kg)} t</td><td>{k === "direct" ? "" : `${signed(((w.fuel_kg - direct.fuel_kg) / direct.fuel_kg) * 100)}%`}</td><td>{hours(w.minutes)}</td><td>{n(w.storm_km)} km</td><td>{n(w.contrail_km)} km</td><td>{w.traffic ? n(w.traffic.length) : "?"}</td>
-    </tr>);
+  const ways = (Object.keys(NAMES) as (keyof typeof NAMES)[]).map((k) => ({ k, w: plan.routes[k], pick: plan.chosen === k ? "pick" : "" }));
+  const row = (label: string, value: (w: Way) => string) => <tr><th scope="row">{label}</th>{ways.map(({ k, w, pick }) => <td key={k} className={pick}>{value(w)}</td>)}</tr>;
   return (
     <div className={`answer ${busy ? "old" : ""}`}>
       <p className="verdict">{verdict(plan)}</p>
-      <div className="wide"><table>
-        <thead><tr><td /><th>Fuel</th><th>Change</th><th>Time</th><th>In storms</th><th>Leaving trails</th><th>Nearby aircraft</th></tr></thead>
-        <tbody>{row("direct", direct)}{row("agent", agent)}{row("optimum", plan.routes.optimum)}</tbody>
-      </table></div>
+      <table>
+        <thead><tr><td />{ways.map(({ k, pick }) => <th key={k} scope="col" data-way={k} className={pick}>{NAMES[k]}</th>)}</tr></thead>
+        <tbody>
+          {row("Fuel", (w) => `${tonnes(w.fuel_kg)} t`)}
+          {row("Change", (w) => w === direct ? "" : `${signed(((w.fuel_kg - direct.fuel_kg) / direct.fuel_kg) * 100)}%`)}
+          {row("Time", (w) => hours(w.minutes))}
+          {row("In storms", (w) => `${n(w.storm_km)} km`)}
+          {row("Leaving trails", (w) => `${n(w.contrail_km)} km`)}
+          {row("Aircraft nearby", (w) => w.traffic ? n(w.traffic.length) : "?")}
+        </tbody>
+      </table>
       <p className="small">{plan.aircraft_name}, {n(plan.km)} km, carrying {tonnes(plan.payload_kg)} t.{thunder !== undefined && <> Open-Meteo expects thunderstorm weather at {thunder} of 10 points on the way.</>}{!plan.warnings_checked && <> Storm warnings aren’t available right now, so they weren’t checked.</>}</p>
     </div>
   );
