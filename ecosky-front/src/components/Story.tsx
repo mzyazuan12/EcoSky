@@ -123,7 +123,7 @@ export function Story() {
         <div className="say l" data-show=".04,.94">
           <h2><Words>Storms close the shortest line</Words></h2>
           <p className="lede">{sky ? <>{n(sky.storms.length)} storm cells in the forecast are tall enough to reach cruising aircraft.</> : "The storm forecast is still loading."}</p>
-          <p>{warnings ? <>The outlines are {n(warnings.length)} official warnings in force for thunderstorms, turbulence, ice, ash and mountain waves.{s && <> {n(s.in_danger)} aircraft are inside one at a height it covers. They are the violet ones.</>}</> : "The official warnings aren’t available right now."}</p>
+          <p>{warnings ? <>The outlines are {n(warnings.length)} official warnings in force for thunderstorms, turbulence, ice, ash and mountain waves.{s && <> {n(s.in_danger)} aircraft are inside a warning or a forecast storm cell at their height. They are the violet ones.</>}</> : "The official warnings aren’t available right now."}</p>
         </div>
       </Chapter>
 
