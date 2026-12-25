@@ -96,15 +96,21 @@ def get_json(url, **kw):
 
 # --- every aircraft in the air ---------------------------------------------
 
+def _opensky_account():
+    account = os.environ.get("OPENSKY_CLIENT_ID"), os.environ.get("OPENSKY_CLIENT_SECRET")
+    return account if all(account) else None
+
+
 def opensky_interval():
     """OpenSky allows about 100 worldwide snapshots a day without an account and 1,000 with one."""
-    return 90 if os.environ.get("OPENSKY_CLIENT_ID") else 900
+    return 90 if _opensky_account() else 900
 
 
 def _opensky_headers():
-    who, secret = os.environ.get("OPENSKY_CLIENT_ID"), os.environ.get("OPENSKY_CLIENT_SECRET")
-    if not (who and secret):
+    account = _opensky_account()
+    if not account:
         return {}
+    who, secret = account
     r = http.post(OPENSKY_TOKEN, timeout=20, data={"grant_type": "client_credentials", "client_id": who, "client_secret": secret})
     r.raise_for_status()
     return {"Authorization": "Bearer " + r.json()["access_token"]}

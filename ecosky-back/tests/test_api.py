@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 
@@ -81,6 +82,14 @@ def test_feed_that_never_worked_is_not_hammered():
         with pytest.raises(FeedDown):
             f.get()
     assert len(calls) == 1
+
+
+def test_half_an_opensky_account_is_no_account(monkeypatch):
+    monkeypatch.setenv("OPENSKY_CLIENT_ID", "zebra-box")
+    monkeypatch.delenv("OPENSKY_CLIENT_SECRET", raising=False)
+    assert feeds.opensky_interval() == 900 and feeds._opensky_headers() == {}
+    monkeypatch.setenv("OPENSKY_CLIENT_SECRET", "zebra-box")
+    assert feeds.opensky_interval() == 90
 
 
 def test_many_visitors_cause_one_download():
