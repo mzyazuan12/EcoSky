@@ -16,7 +16,7 @@ function AirportField({ label, value, onPick, list }: { label: string; value: Ai
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <input id={id} role="combobox" aria-expanded={found.length > 0} aria-controls={`${id}-list`} aria-activedescendant={found.length ? `${id}-${at}` : undefined} autoComplete="off" spellCheck={false}
-        placeholder="City or code" value={text ?? name} onFocus={(e) => e.target.select()} onBlur={() => take(found[0])}
+        placeholder="City or code" value={text ?? name} onFocus={(e) => e.target.select()} onBlur={() => take(found[at])}
         onChange={(e) => { setText(e.target.value); setAt(0); if (!e.target.value) onPick(null); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (found.length) setAt((at + (e.key === "ArrowDown" ? 1 : found.length - 1)) % found.length); }
