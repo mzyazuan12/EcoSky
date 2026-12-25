@@ -3,7 +3,7 @@ import time
 import numpy as np
 import pytest
 
-from ecosky import feeds
+from ecosky import feeds, live
 from ecosky.weather import LEVELS_MB, Weather
 
 
@@ -16,6 +16,8 @@ def world(monkeypatch):
     sky = Weather(np.array([now - 3600, now + 30 * 3600]), air, np.zeros((2, 181, 360), np.float32), 0)
     monkeypatch.setattr(feeds.sky, "get", lambda: sky)
     monkeypatch.setattr(feeds.warnings, "get", lambda: [])
+    monkeypatch.setattr(feeds.states, "get", lambda: {"states": []})
+    monkeypatch.setattr(live, "_latest", None)
     monkeypatch.setattr(feeds.types, "get", lambda: {"hex": np.array([0xABC123], np.uint32), "type": np.array(["A320"]), "reg": np.array(["G-TEST"])})
     monkeypatch.setattr(feeds.forecast, "ask", lambda places: None)
     monkeypatch.setattr(feeds.http, "get", lambda *a, **k: pytest.fail("a test tried to use the network"))

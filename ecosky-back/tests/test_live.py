@@ -49,3 +49,18 @@ def test_empty_and_half_empty_snapshots(world):
     s = snap(state(alt=None, geo_alt=None), state(lat=None), state(speed=None), state(ground=True), state(callsign=None, squawk=None, country=None))
     assert s.summary()["on_ground"] == 1 and len(s.hex) == 2
     s.table()
+
+
+def test_only_aircraft_close_to_a_path_count_as_traffic(world, monkeypatch):
+    across_the_date_line = [[50, 170, 36000], [50, -170, 36000]]
+    s = snap(state("000001", 50.7, 179.9), state("000002", 50.7, 179.9, alt=6000.0), state("000003", 45, 179.9), state("000004", 50, 0))
+    monkeypatch.setattr(live, "snapshot", lambda: s)
+    assert live.along(across_the_date_line) == ["000001"]
+    monkeypatch.setattr(live, "snapshot", lambda: snap())
+    assert live.along(across_the_date_line) == []
+
+
+def test_there_may_be_no_flight_to_feature(world, monkeypatch):
+    monkeypatch.setattr(live, "snapshot", lambda: snap())
+    monkeypatch.setattr(live, "_featured", None)
+    assert live.featured() is None

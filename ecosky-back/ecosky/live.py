@@ -278,3 +278,40 @@ def _burnt(plane, path):
     if not good.any():
         return None
     return round(float((flow * dt)[good].sum() / dt[good].sum() * dt[height > 0].sum()))
+
+
+def along(path, km=60, feet=2000):
+    """Addresses of the aircraft flying close to a planned path at this moment."""
+    try:
+        snap = snapshot()
+    except feeds.FeedDown:
+        return None
+    p = np.array(path, float)
+    course = geo.bearing(p[:-1, 0], p[:-1, 1], p[1:, 0], p[1:, 1])
+    length = geo.haversine(p[:-1, 0], p[:-1, 1], p[1:, 0], p[1:, 1])
+    # Stages are over 100 km long, so look every 20 km.
+    spots = [(*geo.destination(p[i, 0], p[i, 1], course[i], d), p[i, 2]) for i in range(len(length)) for d in np.arange(0, length[i], 20)]
+    lat, lon, alt = np.array(spots, float).T[..., None]
+    near = (geo.haversine(lat, lon, snap.lat, snap.lon) < km) & (np.abs(snap.alt / 0.3048 - alt) < feet)
+    return snap.hex[near.any(0)].tolist()
+
+
+_featured = None
+
+
+def featured():
+    """One long flight whose take-off, destination and fuel are all known, for the story page."""
+    global _featured
+    snap = snapshot()
+    if _featured is None or _featured[0] != snap.at:
+        cruising = np.flatnonzero((snap.alt > 9500) & (snap.fuel > 1) & (snap.callsign != ""))
+        best = None
+        for i in cruising[np.argsort(-snap.fuel[cruising])][:8]:
+            f = flight(str(snap.hex[i]))
+            if not f or not f["route"] or not f["burnt_kg"]:
+                continue
+            # The most complete story is a flight around its middle.
+            if best is None or abs(f["route"]["done"] - 0.6) < abs(best["route"]["done"] - 0.6):
+                best = f
+        _featured = (snap.at, best)
+    return _featured[1]

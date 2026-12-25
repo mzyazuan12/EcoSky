@@ -58,6 +58,11 @@ def flight(hex_id):
     return jsonify(found) if found else (jsonify(error="That aircraft is not in the air right now"), 404)
 
 
+@app.get("/api/featured")
+def featured():
+    return jsonify(live.featured())
+
+
 @app.get("/api/nearby")
 def nearby():
     lat, lon = _place([request.args.get("lat"), request.args.get("lon")])
@@ -102,7 +107,10 @@ def routes():
     if height is not None:
         height = _number(height, "altitude_ft", 0, 60000)
         height = height if height >= 25000 else None
-    return jsonify(planner.plan(origin, destination, code, height))
+    planned = planner.plan(origin, destination, code, height)
+    for route in planned["routes"].values():
+        route["traffic"] = live.along(route["path"])
+    return jsonify(planned)
 
 
 def _where(value, name):
